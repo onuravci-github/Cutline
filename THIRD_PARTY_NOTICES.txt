@@ -1,0 +1,30 @@
+Cutline - third-party components
+================================
+
+Cutline itself is (c) 2026 Onur AVCI, all rights reserved (see LICENSE).
+The installer also ships the following programs. They are separate programs, run as
+external processes, and keep their own licenses.
+
+1. FFmpeg n9.1 ("win64 gpl-shared" build by FFmpeg-Builds / BtbN)     folder: ffmpeg\
+   License: GNU General Public License v3 (built with --enable-gpl --enable-version3); full text in ffmpeg\LICENSE.txt.
+   https://www.gnu.org/licenses/gpl-3.0.html
+   Source code: https://ffmpeg.org/download.html  -  build scripts: https://github.com/BtbN/FFmpeg-Builds
+   If ffmpeg is missing, Cutline downloads the same kind of build (latest stable "gpl-shared")
+   to %LOCALAPPDATA%\Creaps\ffmpeg\, shared with the other Creaps apps.
+
+2. Real-ESRGAN ncnn Vulkan (realesrgan-ncnn-vulkan.exe)    folder: ai\realesrgan\
+   Copyright (c) 2021 Xintao Wang. MIT License.
+   https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan
+   Models realesr-animevideov3 (x2/x3/x4): Real-ESRGAN, BSD 3-Clause License, Copyright (c) 2021 Xintao Wang.
+   https://github.com/xinntao/Real-ESRGAN
+
+3. RIFE ncnn Vulkan (rife-ncnn-vulkan.exe) + rife-v4.6 model    folder: ai\rife\
+   Copyright (c) 2020 nihui. MIT License (ai\rife\LICENSE).
+   https://github.com/nihui/rife-ncnn-vulkan  -  model: https://github.com/hzwer/Practical-RIFE (MIT)
+
+4. Microsoft Visual C++ OpenMP runtime (vcomp140.dll), redistributed with the tools above
+   under the Microsoft Visual Studio redistribution terms.
+
+Optional (NOT included, installed by the user): Python 3, PyTorch, Hugging Face Transformers,
+Pillow, NumPy and the models IDEA-Research/grounding-dino-base (Apache-2.0),
+facebook/sam2.1-hiera-large (Apache-2.0), openai/whisper-large-v3-turbo (MIT).

@@ -1,0 +1,50 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Cutline</AssemblyName>
+    <RootNamespace>VideoEditor</RootNamespace>
+    <Product>Cutline</Product>
+    <AssemblyTitle>Cutline</AssemblyTitle>
+    <Company>Creaps</Company>
+    <Authors>Onur AVCI</Authors>
+    <Copyright>© 2026 Onur AVCI</Copyright>
+    <Version>0.0.1</Version>
+    <ApplicationIcon Condition="Exists('app.ico')">app.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CA1416</NoWarn>
+  </PropertyGroup>
+
+  <!-- Local tests: compiled when the Tests\ folder exists and NoTests is not set (not in the repo) -->
+  <PropertyGroup Condition="Exists('$(MSBuildThisFileDirectory)Tests') And '$(NoTests)'!='true'">
+    <DefineConstants>$(DefineConstants);LOCAL_TESTS</DefineConstants>
+  </PropertyGroup>
+
+  <!-- without Tests\ the test-hook fields are never assigned -->
+  <PropertyGroup Condition="!Exists('$(MSBuildThisFileDirectory)Tests') Or '$(NoTests)'=='true'">
+    <NoWarn>$(NoWarn);CS0649</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="cli\**;Tests\**;bin\**;obj\**;App\**;Dist\**;deps\**;installer\**" />
+    <None Remove="cli\**;Tests\**;bin\**;obj\**;App\**;Dist\**;deps\**" />
+    <Page Remove="cli\**;Tests\**;bin\**;obj\**;App\**;Dist\**" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)Tests') And '$(NoTests)'!='true'">
+    <Compile Include="Tests\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="app.ico" Condition="Exists('app.ico')" />
+    <Resource Include="Assets\Cutline-512.png" />
+    <EmbeddedResource Include="Localization\Strings.en.txt" LogicalName="Strings.en.txt" WithCulture="false" />
+    <EmbeddedResource Include="Localization\Strings.tr.txt" LogicalName="Strings.tr.txt" WithCulture="false" />
+    <None Include="ai\cutline_ai.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="ai\cutline_ai.py" />
+  </ItemGroup>
+
+</Project>

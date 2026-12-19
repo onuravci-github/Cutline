@@ -1,0 +1,20 @@
+{
+  "id": "Creaps.Cutline",
+  "name": "Cutline",
+  "version": "0.0.1",
+  "exe": "Cutline.exe",
+  "description": {
+    "en": "A fast timeline video editor with a command-line tool.",
+    "tr": "Komut satırı aracıyla gelen hızlı video düzenleyici."
+  },
+  "icon": "../app.ico",
+  "runtime": "net10-desktop",
+  "source": "../Dist/publish",
+  // ffmpeg and the AI tools (Real-ESRGAN, RIFE) are not in git: deps\ (see README, Building from source)
+  "include": [
+    { "source": "../deps/ffmpeg", "target": "ffmpeg" },
+    { "source": "../deps/ai", "target": "ai" }
+  ],
+  "updateRepo": "onuravci-github/Cutline",
+  "dataFolders": [ "%APPDATA%\\Creaps\\Cutline", "%LOCALAPPDATA%\\Creaps\\Cutline" ]
+}
