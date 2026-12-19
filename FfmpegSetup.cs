@@ -91,7 +91,7 @@ public static class FfmpegSetup
             try
             {
                 using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
-                http.DefaultRequestHeaders.UserAgent.ParseAdd("Creaps-Cutline/0.0.1");
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("Creaps-Cutline/0.0.2");
                 var url = await PickUrl(http, ct) ?? FallbackUrl;
                 Log("downloading: " + url);
                 var zip = Path.Combine(work, "ffmpeg.zip");

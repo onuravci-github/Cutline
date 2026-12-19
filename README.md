@@ -112,6 +112,7 @@ Copyright © 2026 Onur AVCI. All rights reserved — see [LICENSE](LICENSE). Ple
 Third-party components shipped with the installer keep their own licenses (details in
 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)):
 - **FFmpeg** n9.1 (BtbN FFmpeg-Builds, win64 gpl-shared) — GPLv3. Source: https://ffmpeg.org
+- **Exact FFmpeg source of the bundled build:** `ffmpeg version n9.1-55-g7b14643730` = FFmpeg commit [7b14643730](https://github.com/FFmpeg/FFmpeg/tree/7b14643730) on the `release/9.1` branch; build scripts: [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). The GPL v3 text ships next to it as `ffmpeg\LICENSE.txt`.
 - **Real-ESRGAN ncnn Vulkan** — MIT; realesr-animevideov3 models — BSD-3-Clause (Xintao Wang)
 - **RIFE ncnn Vulkan** — MIT (nihui); RIFE v4.6 model — MIT (hzwer)
 
@@ -219,3 +220,5 @@ Telif hakkı © 2026 Onur AVCI. Tüm hakları saklıdır — bkz. [LICENSE](LICE
 
 Kurulumla gelen üçüncü parti bileşenler kendi lisanslarıyla gelir ([THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)):
 FFmpeg (GPLv3), Real-ESRGAN ncnn Vulkan (MIT) ve modelleri (BSD-3-Clause), RIFE ncnn Vulkan (MIT).
+
+- **Gömülü yapının tam FFmpeg kaynağı:** `ffmpeg version n9.1-55-g7b14643730` = `release/9.1` dalındaki FFmpeg commit'i [7b14643730](https://github.com/FFmpeg/FFmpeg/tree/7b14643730); derleme betikleri: [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). GPL v3 metni yanında `ffmpeg\LICENSE.txt` olarak gelir.

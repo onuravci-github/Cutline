@@ -1,7 +1,7 @@
 {
   "id": "Creaps.Cutline",
   "name": "Cutline",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "exe": "Cutline.exe",
   "description": {
     "en": "A fast timeline video editor with a command-line tool.",
