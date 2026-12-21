@@ -13,7 +13,7 @@
     <Company>Creaps</Company>
     <Authors>Onur AVCI</Authors>
     <Copyright>© 2026 Onur AVCI</Copyright>
-    <Version>0.0.2</Version>
+    <Version>0.0.3</Version>
     <ApplicationIcon Condition="Exists('..\app.ico')">..\app.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <SelfContained>false</SelfContained>

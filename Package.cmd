@@ -1,5 +1,5 @@
 @echo off
-rem Cutline - builds the installer with the Creaps Installer: Dist\Cutline-0.0.2-Setup.exe (+ .sha256)  Log: package.log
+rem Cutline - builds the installer with the Creaps Installer: Dist\Cutline-0.0.3-Setup.exe (+ .sha256)  Log: package.log
 rem The app and cutline-cli are published separately (Release, no test code, no pdb) into Dist\publish;
 rem ffmpeg and the AI tools come from deps\ (Installer\manifest.json "include").
 setlocal

@@ -2279,3 +2279,17 @@ update.update=Update
 update.later=Later
 update.skip=Skip this version
 update.launch_failed=The update could not be started. Try again later.
+# ==== Creaps (Settings > General)
+creaps.hub_open=Open Creaps Hub
+creaps.hub_install=Install Creaps Hub
+creaps.hub_tip=All Creaps apps in one place: install, update and open them
+creaps.hub_installing=Installing Creaps Hub…
+creaps.hub_installing_pct=Installing Creaps Hub… {0}%
+creaps.hub_installed=Creaps Hub is installed and opening.
+creaps.hub_failed=Couldn't install Creaps Hub. Check your internet connection and try again.
+creaps.hub_open_failed=Couldn't open Creaps Hub.
+creaps.feedback=Send feedback
+creaps.feedback_tip=Ideas, bugs, questions: opens a ready mail draft to {0}
+creaps.feedback_failed=Couldn't open a mail window. You can write to {0}.
+creaps.coffee=Buy me a coffee
+creaps.coffee_tip=Enjoying Cutline? You can support the Creaps apps with a coffee.

@@ -387,6 +387,8 @@ public partial class MainWindow
                 Row(Loc.T("update.title"), upd);
                 if (Updates.Installed != null)
                     _setPage.Children.Add(Check(Loc.T("update.auto"), e.CheckForUpdatesAutomatically, v => e.CheckForUpdatesAutomatically = v));
+                // Creaps: Hub, feedback, coffee (act immediately, nothing to save)
+                Row("Creaps", CreapsRow());
                 break;
             }
             case "export":

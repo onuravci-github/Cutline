@@ -28,7 +28,7 @@ public static class Updates
 
     public static string CurrentVersion => Installed?.Version ?? typeof(Updates).Assembly.GetName().Version?.ToString(3) ?? "0.0.1";
 
-    static void Log(string s)
+    internal static void Log(string s)
     {
         try { Directory.CreateDirectory(AppPaths.Temp); File.AppendAllText(Path.Combine(AppPaths.Temp, "updates.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + s + Environment.NewLine); } catch { }
     }

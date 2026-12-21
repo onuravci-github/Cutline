@@ -2279,3 +2279,17 @@ update.update=Güncelle
 update.later=Sonra
 update.skip=Bu sürümü atla
 update.launch_failed=Güncelleme başlatılamadı. Daha sonra tekrar dene.
+# ==== Creaps (Ayarlar > Genel)
+creaps.hub_open=Creaps Hub'ı aç
+creaps.hub_install=Creaps Hub'ı kur
+creaps.hub_tip=Tüm Creaps uygulamaları tek yerde: kur, güncelle ve aç
+creaps.hub_installing=Creaps Hub kuruluyor…
+creaps.hub_installing_pct=Creaps Hub kuruluyor… %{0}
+creaps.hub_installed=Creaps Hub kuruldu, açılıyor.
+creaps.hub_failed=Creaps Hub kurulamadı. İnternet bağlantını kontrol edip yeniden dene.
+creaps.hub_open_failed=Creaps Hub açılamadı.
+creaps.feedback=Geri bildirim gönder
+creaps.feedback_tip=Öneri, hata, soru: {0} adresine hazır bir mail taslağı açar
+creaps.feedback_failed=Mail penceresi açılamadı. {0} adresine yazabilirsin.
+creaps.coffee=Bana bir kahve ısmarla
+creaps.coffee_tip=Cutline'ı beğendiysen Creaps uygulamalarına bir kahveyle destek olabilirsin.
