@@ -97,7 +97,7 @@ public partial class MainWindow
         };
         _aiHost.Children.Add(cb);
         if (_ai.Bg == "color") _aiHost.Children.Add(ColorRow(_ai.BgColor, c => { PushUndo(Loc.T("ai.bg_color_undo")); _ai.BgColor = c; AiChanged(); }));
-        if (_ai.Bg == "image") _aiHost.Children.Add(new TextBlock { Text = Path.GetFileName(_ai.BgImage ?? ""), Foreground = (Brush)FindResource("TextDim"), FontSize = 11.5, Margin = new Thickness(0, 0, 0, 6) });
+        if (_ai.Bg == "image") _aiHost.Children.Add(new TextBlock { Text = Path.GetFileName(_ai.BgImage ?? ""), Foreground = (Brush)FindResource("TextDim"), FontSize = Fs(11.5), Margin = new Thickness(0, 0, 0, 6) });
 
         // edge glow
         var glow = new CheckBox { Content = Loc.T("ai.glow"), IsChecked = _ai.Glow, Margin = new Thickness(0, 8, 0, 6) };
@@ -153,7 +153,7 @@ public partial class MainWindow
         foreach (var c in new[] { "#00B140", "#0D0E11", "#FFFFFF", "#FFD23F", "#FF4D8D", "#3D8BFF", "#7B6CFF", "#FF6B4A" })
         {
             var col = c;
-            var b = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand,
+            var b = new Border { Width = Hit(22), Height = Hit(22), CornerRadius = new CornerRadius(Hit(22) / 2), Margin = new Thickness(0, 0, 6, 0), Cursor = PressCursor,
                 Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(c)), BorderBrush = Brushes.White, BorderThickness = new Thickness(string.Equals(c, cur, StringComparison.OrdinalIgnoreCase) ? 2 : 0.5) };
             b.MouseLeftButtonUp += (s, e) => { set(col); BuildAi(); };
             wp.Children.Add(b);

@@ -112,11 +112,11 @@ public partial class MainWindow
         Brush idle = Tint(0x1E), hover = Tint(0x36), line = Tint(0x5A), ink = Tint(0xFF);
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(new TextBlock { Text = "\uEC32", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 13, Foreground = ink, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 8, 0) });   // Cafe
-        row.Children.Add(new TextBlock { Text = Loc.T("creaps.coffee"), FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Text"), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = Loc.T("creaps.coffee"), FontSize = Fs(12.5), FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Text"), VerticalAlignment = VerticalAlignment.Center });
         var pill = new Border
         {
             Height = 30, Background = idle, BorderBrush = line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(15),
-            Padding = new Thickness(12, 0, 14, 0), Margin = new Thickness(0, 0, 8, 6), Cursor = Cursors.Hand, Child = row, ToolTip = Loc.T("creaps.coffee_tip"),
+            Padding = new Thickness(12, 0, 14, 0), Margin = new Thickness(0, 0, 8, 6), Cursor = PressCursor, Child = row, ToolTip = Loc.T("creaps.coffee_tip"),
         };
         pill.MouseEnter += (o, a) => pill.Background = hover;
         pill.MouseLeave += (o, a) => pill.Background = idle;

@@ -67,7 +67,7 @@ public partial class MainWindow
         var b = new Button
         {
             Height = 50, Margin = new Thickness(2), Padding = new Thickness(0), ToolTip = tip,
-            Content = new StackPanel { Children = { ic, new TextBlock { Text = cap, FontSize = 10.5, Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Foreground = (Brush)FindResource("TextDim") } } },
+            Content = new StackPanel { Children = { ic, new TextBlock { Text = cap, FontSize = Fs(10.5), Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Foreground = (Brush)FindResource("TextDim") } } },
         };
         b.Click += (s, e) => a();
         return b;
@@ -82,7 +82,7 @@ public partial class MainWindow
         var sp = CPCard(null);
         var head = new Grid();
         head.Children.Add(SecTitle(segs.Count > 1 ? Loc.F("frame.card_title_many", segs.Count) : Loc.T("frame.card_title")));
-        var reset = new Button { Style = (Style)FindResource("GhostButton"), Content = Loc.T("common.reset"), Height = 22, FontSize = 11.5, Padding = new Thickness(6, 0, 6, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = Loc.T("frame.reset_clip_tip") };
+        var reset = new Button { Style = (Style)FindResource("GhostButton"), Content = Loc.T("common.reset"), Height = Hit(22), FontSize = Fs(11.5), Padding = new Thickness(6, 0, 6, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = Loc.T("frame.reset_clip_tip") };
         reset.Click += (s, e) => ResetSegsView(SelectedSegs());
         head.Children.Add(reset);
         sp.Children.Add(head);

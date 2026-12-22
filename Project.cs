@@ -437,8 +437,8 @@ public partial class MainWindow
         {
             string path = r;
             var sp = new StackPanel();
-            sp.Children.Add(new TextBlock { Text = Path.GetFileNameWithoutExtension(r), Foreground = Brushes.White, FontSize = 12.5 });
-            sp.Children.Add(new TextBlock { Text = $"{File.GetLastWriteTime(r):dd.MM.yyyy HH:mm}  ·  {Path.GetDirectoryName(r)}", Foreground = (Brush)FindResource("TextFaint"), FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis });
+            sp.Children.Add(new TextBlock { Text = Path.GetFileNameWithoutExtension(r), Foreground = Brushes.White, FontSize = Fs(12.5) });
+            sp.Children.Add(new TextBlock { Text = $"{File.GetLastWriteTime(r):dd.MM.yyyy HH:mm}  ·  {Path.GetDirectoryName(r)}", Foreground = (Brush)FindResource("TextFaint"), FontSize = Fs(10.5), TextTrimming = TextTrimming.CharacterEllipsis });
             var row = new Border { Child = sp, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 0, 0, 4), CornerRadius = new CornerRadius(7), Background = (Brush)FindResource("Bg2"), Cursor = Cursors.Hand };
             row.MouseEnter += (s, e) => row.Background = (Brush)FindResource("Bg3");
             row.MouseLeave += (s, e) => row.Background = (Brush)FindResource("Bg2");

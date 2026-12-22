@@ -98,7 +98,7 @@ public sealed class UpdateToast : Window
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
         Topmost = true; ShowInTaskbar = false; ShowActivated = false; ResizeMode = ResizeMode.NoResize; Focusable = false;
         SizeToContent = SizeToContent.WidthAndHeight;
-        FontFamily = new FontFamily("Segoe UI"); FontSize = 12.5;
+        FontFamily = new FontFamily("Segoe UI"); FontSize = Fs(12.5);
         Title = Loc.F("update.ready_title", "Cutline", info.Version);
         UseLayoutRounding = true; TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
         Brush accent = R("Accent", "#7B6CFF"), text = R("Text", "#E7E9EE"), dim = R("TextDim", "#8C93A0");
@@ -110,7 +110,7 @@ public sealed class UpdateToast : Window
         head.Children.Add(ExportToast.AppIcon(36));
         var titles = new StackPanel { Margin = new Thickness(11, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         titles.Children.Add(new TextBlock { Text = Loc.F("update.ready_title", "Cutline", info.Version), FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = text });
-        titles.Children.Add(new TextBlock { Text = Loc.F("update.installed_version", Updates.CurrentVersion), FontSize = 11, Foreground = dim, Margin = new Thickness(0, 1, 0, 0) });
+        titles.Children.Add(new TextBlock { Text = Loc.F("update.installed_version", Updates.CurrentVersion), FontSize = Fs(11), Foreground = dim, Margin = new Thickness(0, 1, 0, 0) });
         Grid.SetColumn(titles, 1); head.Children.Add(titles);
         var close = ExportToast.IconButton("\uE711", Loc.T("update.later"), dim);
         close.Click += (s, e) => Dismiss();
@@ -119,7 +119,7 @@ public sealed class UpdateToast : Window
 
         var notes = Clean(info.Notes(Loc.Lang));
         var whatsNew = new StackPanel();
-        whatsNew.Children.Add(new TextBlock { Text = Loc.T("update.whats_new"), FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = dim, Margin = new Thickness(0, 0, 0, 5) });
+        whatsNew.Children.Add(new TextBlock { Text = Loc.T("update.whats_new"), FontSize = Fs(11.5), FontWeight = FontWeights.SemiBold, Foreground = dim, Margin = new Thickness(0, 0, 0, 5) });
         whatsNew.Children.Add(new ScrollViewer
         {
             MaxHeight = 150, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false,

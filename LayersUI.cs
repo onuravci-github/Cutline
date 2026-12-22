@@ -121,7 +121,7 @@ public partial class MainWindow
 
     Button SmallIcon(string glyph, string tip, Action click, double size = 24)
     {
-        var b = new Button { Style = (Style)FindResource("IconButton"), Content = glyph, FontSize = 10.5, Width = size, Height = size, ToolTip = tip };
+        var b = new Button { Style = (Style)FindResource("IconButton"), Content = glyph, FontSize = Fs(10.5), Width = size, Height = size, ToolTip = tip };
         b.Click += (s, e) => { click(); e.Handled = true; };
         return b;
     }
@@ -144,7 +144,7 @@ public partial class MainWindow
     Border Tile(OverlayLayer sample, string name, double h, Action click)
     {
         var vb = new Viewbox { Child = OverlayRenderer.Build(sample), Margin = new Thickness(10, 8, 10, 20), Stretch = Stretch.Uniform };
-        var lbl = new TextBlock { Text = (StyleStore.Has(sample) ? "✦ " : "") + name, FontSize = 10.5, Foreground = (Brush)FindResource("TextDim"), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8, 0, 0, 4) };
+        var lbl = new TextBlock { Text = (StyleStore.Has(sample) ? "✦ " : "") + name, FontSize = Fs(10.5), Foreground = (Brush)FindResource("TextDim"), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8, 0, 0, 4) };
         var bg = new LinearGradientBrush(Color.FromRgb(0x3A, 0x42, 0x56), Color.FromRgb(0x1C, 0x20, 0x2B), 60);
         var b = new Border
         {
@@ -421,7 +421,7 @@ public partial class MainWindow
             var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
             names.Children.Add(new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12, Foreground = LayerShown(L) ? Brushes.White : dim });
             bool bad = L.Start >= tot - 1e-3 || L.Link != null && L.Link.Matches(L) && L.Link.Collapsed && AppSettings.Cur.LayersFollow;
-            var tt = new TextBlock { Text = RowTimeText(L, tot), FontSize = 10.5, Foreground = bad ? (Brush)FindResource("Danger") : faint, TextTrimming = TextTrimming.CharacterEllipsis,
+            var tt = new TextBlock { Text = RowTimeText(L, tot), FontSize = Fs(10.5), Foreground = bad ? (Brush)FindResource("Danger") : faint, TextTrimming = TextTrimming.CharacterEllipsis,
                 ToolTip = L.Start >= tot - 1e-3 ? Loc.T("layers.row.after_end_tip") : bad ? LinkWarn(L) : null };
             _rowTime[L] = tt;
             names.Children.Add(tt);
@@ -433,7 +433,7 @@ public partial class MainWindow
             g.Children.Add(eye); g.Children.Add(kind); g.Children.Add(names); g.Children.Add(btns);
             var row = new Border
             {
-                CornerRadius = new CornerRadius(7), Padding = new Thickness(2, 4, 2, 4), Margin = new Thickness(0, 0, 0, 4), Child = g, Cursor = Cursors.Hand,
+                CornerRadius = new CornerRadius(7), Padding = new Thickness(2, 4, 2, 4), Margin = new Thickness(0, 0, 0, 4), Child = g, Cursor = PressCursor,
                 Background = sel ? soft : bg2, BorderBrush = sel ? acc : Brushes.Transparent, BorderThickness = new Thickness(1),
             };
             row.MouseLeftButtonUp += (s, e) => { if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0) LayerPress(L, Keyboard.Modifiers); else SelectLayer(L, true); };
@@ -483,9 +483,9 @@ public partial class MainWindow
         var sp = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
         sp.Children.Add(Lbl(label));
         var wp = new WrapPanel();
-        var hex = new TextBox { Width = 78, Height = 24, FontSize = 11.5, FontFamily = new FontFamily("Consolas"), Margin = new Thickness(0, 0, 0, 6), Text = Hex(get()) };
+        var hex = new TextBox { Width = 78, Height = Hit(24), FontSize = Fs(11.5), FontFamily = new FontFamily("Consolas"), Margin = new Thickness(0, 0, 0, 6), Text = Hex(get()) };
         var dots = new List<Border>();
-        var curDot = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(2), BorderBrush = Brushes.White, Margin = new Thickness(0, 0, 5, 6) };
+        var curDot = new Border { Width = Hit(22), Height = Hit(22), CornerRadius = new CornerRadius(Hit(22) / 2), BorderThickness = new Thickness(2), BorderBrush = Brushes.White, Margin = new Thickness(0, 0, 5, 6) };
         void Mark()
         {
             var cur = get();
@@ -498,7 +498,7 @@ public partial class MainWindow
         for (int i = 0; i <= 6; i++) wheel.GradientStops.Add(new GradientStop(ColorPickerPopup.FromHsv(i * 60 % 360, 0.85, 1), i / 6.0));
         var pickBtn = new Border
         {
-            Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = wheel.AsBrush(), Margin = new Thickness(0, 0, 5, 6), Cursor = Cursors.Hand,
+            Width = Hit(22), Height = Hit(22), CornerRadius = new CornerRadius(Hit(22) / 2), Background = wheel.AsBrush(), Margin = new Thickness(0, 0, 5, 6), Cursor = PressCursor,
             ToolTip = Loc.T("layers.color_picker_tip"),
             Child = new TextBlock { Text = "+", Foreground = Brushes.White, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -2, 0, 0) },
         };
@@ -515,7 +515,7 @@ public partial class MainWindow
         foreach (var c in Templates.Palette)
         {
             var col = c;
-            var dot = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = new SolidColorBrush(col), BorderThickness = new Thickness(2), Margin = new Thickness(0, 0, 5, 6), Cursor = Cursors.Hand };
+            var dot = new Border { Width = Hit(22), Height = Hit(22), CornerRadius = new CornerRadius(Hit(22) / 2), Background = new SolidColorBrush(col), BorderThickness = new Thickness(2), Margin = new Thickness(0, 0, 5, 6), Cursor = PressCursor };
             dot.MouseLeftButtonUp += (s, e) => { if (col != get()) PushUndo(ul); set(col); Mark(); (changed ?? LayerVisualChanged)(); };
             dots.Add(dot);
             wp.Children.Add(dot);
@@ -606,11 +606,11 @@ public partial class MainWindow
     TextBlock InfoLine(string t, double size, Thickness margin, string detail = null)
     {
         var (head, more) = detail != null ? (t, true) : SplitHint(t);
-        var tb = new TextBlock { Foreground = (Brush)FindResource("TextFaint"), FontSize = size, TextWrapping = TextWrapping.Wrap, Margin = margin };
+        var tb = new TextBlock { Foreground = (Brush)FindResource("TextFaint"), FontSize = Fs(size), TextWrapping = TextWrapping.Wrap, Margin = margin };
         tb.Inlines.Add(new System.Windows.Documents.Run(head));
         if (more)
         {
-            tb.Inlines.Add(new System.Windows.Documents.Run("  \uE946") { FontFamily = (FontFamily)FindResource("Icons"), FontSize = size - 1, Foreground = (Brush)FindResource("TextDim") });
+            tb.Inlines.Add(new System.Windows.Documents.Run("  \uE946") { FontFamily = (FontFamily)FindResource("Icons"), FontSize = Fs(size - 1), Foreground = (Brush)FindResource("TextDim") });
             tb.ToolTip = new TextBlock { Text = detail ?? t, TextWrapping = TextWrapping.Wrap, MaxWidth = 340 };
             ToolTipService.SetShowDuration(tb, 30000);
             tb.Cursor = Cursors.Help;
@@ -640,7 +640,7 @@ public partial class MainWindow
     {
         var sp = new StackPanel { Orientation = Orientation.Horizontal };
         var c = new SolidColorBrush((Color)ColorConverter.ConvertFromString(fg));
-        if (glyph != null) sp.Children.Add(new TextBlock { Text = glyph, FontFamily = (FontFamily)FindResource("Icons"), FontSize = 11, Foreground = c, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) });
+        if (glyph != null) sp.Children.Add(new TextBlock { Text = glyph, FontFamily = (FontFamily)FindResource("Icons"), FontSize = Fs(11), Foreground = c, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) });
         sp.Children.Add(new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = c, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
         var b = new Border { Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(bg)), CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5),
             HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10), Child = sp, ToolTip = tip };
@@ -801,7 +801,7 @@ public partial class MainWindow
         var card = EdCard(null);
         var head = new Grid();
         head.Children.Add(SecTitle(L.Maskable ? Loc.T("layers.xf.picture") : Loc.T("layers.xf.title")));
-        var rst = new Button { Style = (Style)FindResource("GhostButton"), Content = Loc.T("common.reset"), Height = 22, FontSize = 11.5, Padding = new Thickness(6, 0, 6, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = Loc.T("layers.xf.reset_tip") };
+        var rst = new Button { Style = (Style)FindResource("GhostButton"), Content = Loc.T("common.reset"), Height = Hit(22), FontSize = Fs(11.5), Padding = new Thickness(6, 0, 6, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = Loc.T("layers.xf.reset_tip") };
         rst.Click += (s, e) => ResetLayerTransform(L);
         head.Children.Add(rst);
         card.Children.Add(head);
@@ -833,7 +833,7 @@ public partial class MainWindow
             foreach (var x in new[] { 0.2, 0.5, 0.8 })
             {
                 double px = x, py = y;
-                var b = new Button { Height = 26, Margin = new Thickness(2), Padding = new Thickness(0), Content = new Ellipse { Width = 6, Height = 6, Fill = (Brush)FindResource("TextDim") } };
+                var b = new Button { Height = Hit(26), Margin = new Thickness(2), Padding = new Thickness(0), Content = new Ellipse { Width = 6, Height = 6, Fill = (Brush)FindResource("TextDim") } };
                 b.Click += (s, e) => { PushUndo(Loc.T("layers.undo.position")); L.X = px; L.Y = py; AutoKey(L); UpdateEditorFields(); UpdateOverlays(); };   // on a keyframed layer, into the current keyframe (preview-8)
                 pos.Children.Add(b);
             }
@@ -1000,7 +1000,7 @@ public partial class MainWindow
             ApplyLayerGains(); RefreshLayerBars();
         }, Loc.T("layers.undo.volume"));
         _editorHost.Children.Add(_lpVol);
-        if (!Tracks.Audible(_tracks, L)) _editorHost.Children.Add(new TextBlock { Text = Loc.F("layers.audio.track_muted", Tracks.Name(L.Track)), Foreground = (Brush)FindResource("Io"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+        if (!Tracks.Audible(_tracks, L)) _editorHost.Children.Add(new TextBlock { Text = Loc.F("layers.audio.track_muted", Tracks.Name(L.Track)), Foreground = (Brush)FindResource("Io"), FontSize = Fs(11.5), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
         if (Math.Abs(LayerLink.SpeedOf(L) - 1) > 1e-3) _editorHost.Children.Add(Hint(Loc.F("layers.audio.speed_hint", Sx(LayerLink.SpeedOf(L))), 4));
         _editorHost.Children.Add(Hint(Loc.T("layers.audio.hint"), 6));
         UpdateLayerAudioValues(L);

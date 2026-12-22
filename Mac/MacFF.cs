@@ -42,10 +42,10 @@ public static class MacFF
             psi.ArgumentList.Add("-hide_banner"); psi.ArgumentList.Add("-nostdin");
             foreach (var a in args) psi.ArgumentList.Add(a);
             using var p = Process.Start(psi);
-            using var tooLong = new Timer(_ => { try { p.Kill(true); } catch { } }, null, 15000, Timeout.Infinite);
-            var err = p.StandardError.ReadToEndAsync(); var o = p.StandardOutput.ReadToEnd();
-            p.WaitForExit();
-            return (p.ExitCode, o + err.Result);
+            // the system's encoder may not answer: after 15 s it counts as not working, whether or not the program can be ended
+            var err = p.StandardError.ReadToEndAsync(); var o = p.StandardOutput.ReadToEndAsync();
+            if (!Task.WaitAll([o, err], 15000) || !p.WaitForExit(2000)) { try { p.Kill(); } catch { } return (-1, ""); }
+            return (p.ExitCode, o.Result + err.Result);
         }
         catch { return (-1, ""); }
     }

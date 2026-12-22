@@ -65,7 +65,7 @@ public partial class MainWindow
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.Children.Add(new TextBlock { Text = "◆", Foreground = (Brush)FindResource("Accent"), Margin = new Thickness(2, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-            var t = new TextBlock { Text = Loc.F("kf.row", TimeFmt.Fmt(L.Start + k.T), k.X * 100, k.Y * 100, k.Scale * 100, k.Rotation, k.Opacity * 100), FontSize = 11.5, Foreground = (Brush)FindResource("TextDim"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Cursor = Cursors.Hand, ToolTip = Loc.T("kf.go_to") };
+            var t = new TextBlock { Text = Loc.F("kf.row", TimeFmt.Fmt(L.Start + k.T), k.X * 100, k.Y * 100, k.Scale * 100, k.Rotation, k.Opacity * 100), FontSize = Fs(11.5), Foreground = (Brush)FindResource("TextDim"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Cursor = PressCursor, ToolTip = Loc.T("kf.go_to") };
             t.MouseLeftButtonUp += (s, e) => Seek(OutToSrc(L.Start + key.T));
             Grid.SetColumn(t, 1); g.Children.Add(t);
             var del = SmallIcon("", Loc.T("kf.delete_one"), () =>

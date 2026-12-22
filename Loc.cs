@@ -53,7 +53,9 @@ public static class Loc
         {
             var v = d[k];
             if (v.Contains("Ctrl") || v.Contains("Alt") || v.Contains("Shift"))
-                d[k] = System.Text.RegularExpressions.Regex.Replace(v, @"\b(Ctrl|Alt(?=\s*\+|:| basılı| is held)|Shift)\b(\+(?=(Shift\+)?[A-Z0-9←→]\b?))?", m => m.Groups[1].Value switch { "Ctrl" => "⌘", "Alt" => "⌥", _ => m.Groups[2].Success ? "⇧" : "Shift" });
+                d[k] = System.Text.RegularExpressions.Regex.Replace(v, @"\b(Ctrl|Alt(?=\s*\+|:| basılı| is held)|Shift)\b(\+(?=(Shift\+)?[A-Z0-9←→]\b?))?", m => m.Groups[1].Value switch { "Ctrl" => "⌘", "Alt" => "⌥", _ => "⇧" });
+            if (v.Contains("Delete"))   // the key, not the verb
+                d[k] = System.Text.RegularExpressions.Regex.Replace(d[k], lang == "tr" ? @"\bDelete\b" : @"(?<=\(|press |with )Delete\b|Delete(?=: )", "⌫");
         }
         if (!lang.StartsWith("mac.")) foreach (var (k, v) in Load("mac." + lang)) d[k] = v;   // Mac\Strings.mac.<lang>.txt on top
 #endif

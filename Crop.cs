@@ -279,7 +279,7 @@ public partial class MainWindow
         _cropLock = new ToggleButton
         {
             Style = (Style)FindResource("Chip"), Height = 28, FontSize = 12, Margin = new Thickness(0, 0, 4, 0),
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = "\uE72E", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = Loc.T("crop.keep_ratio"), Margin = new Thickness(6, 0, 0, 0) } } },
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = "\uE72E", FontFamily = (FontFamily)FindResource("Icons"), FontSize = Fs(11), VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = Loc.T("crop.keep_ratio"), Margin = new Thickness(6, 0, 0, 0) } } },
             ToolTip = Loc.T("crop.keep_ratio_tip"),
         };
         _cropLock.Click += (s, e) => { var r = CurCropRect(); _cropAspect = _cropLock.IsChecked == true ? r.Width / Math.Max(1, r.Height) : 0; UpdateCropBar(); };

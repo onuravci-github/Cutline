@@ -61,7 +61,7 @@ public partial class MainWindow
         Chip("orig", Loc.T("insp.aspect.original"), Loc.T("insp.aspect.original_tip"), 0);
         foreach (var (n, hint, a) in AspectPresets) Chip(n, n, n + " · " + hint, a);
         var crop = new Button { Height = 30, FontSize = 12, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(0, 0, 6, 6), ToolTip = Loc.T("insp.aspect.edit_crop_tip") };
-        crop.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = "\uE7A8", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = Loc.T("insp.aspect.edit_crop"), Margin = new Thickness(6, 0, 0, 0) } } };
+        crop.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = "\uE7A8", FontFamily = (FontFamily)FindResource("Icons"), FontSize = Fs(11), VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = Loc.T("insp.aspect.edit_crop"), Margin = new Thickness(6, 0, 0, 0) } } };
         crop.Click += (s, e) => { if (_loaded) TglCrop.IsChecked = true; };
         ProjAspect.Children.Add(crop);
         // edges: crop / black edges / blurred edges (IP7, preview-15)
@@ -206,7 +206,7 @@ public partial class MainWindow
                     Children =
                     {
                         new TextBlock { Text = ig, FontFamily = (FontFamily)FindResource("Icons"), FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center },
-                        new TextBlock { Text = n, FontSize = 11.5, Margin = new Thickness(0, 3, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis },
+                        new TextBlock { Text = n, FontSize = Fs(11.5), Margin = new Thickness(0, 3, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis },
                     },
                 };
             var rb = new RadioButton { Style = (Style)FindResource("TabChip"), Content = content, GroupName = "insp", Height = content is string ? 30 : 46, IsChecked = k == cur, FontSize = 12, Padding = new Thickness(2, 0, 2, 0), ToolTip = n };
@@ -422,7 +422,7 @@ public partial class MainWindow
         _cpSpeedBtns.Clear(); _rampTiles.Clear();
         _cfZoom = _cfX = _cfY = _cfAngle = null; _cfFlipH = _cfFlipV = null; _cfNote = null; _cfFill.Clear(); _cfMore = null; _cfMoreSp = null;
         if (segs.Count == 0) return;
-        if (MainLocked) ClipPage.Children.Add(new TextBlock { Text = Loc.T("insp.clip.locked_note"), Foreground = (Brush)FindResource("Io"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 10) });
+        if (MainLocked) ClipPage.Children.Add(new TextBlock { Text = Loc.T("insp.clip.locked_note"), Foreground = (Brush)FindResource("Io"), FontSize = Fs(11.5), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 10) });
         switch (tab)
         {
             case "speed": BuildClipSpeed(segs); break;
@@ -570,7 +570,7 @@ public partial class MainWindow
         {
             Background = (Brush)FindResource("Bg2"), CornerRadius = new CornerRadius(8), Padding = new Thickness(4, 6, 4, 6), Margin = new Thickness(3), Cursor = Cursors.Hand,
             BorderThickness = new Thickness(1), BorderBrush = (Brush)FindResource("Line"), ToolTip = tip,
-            Child = new StackPanel { Children = { cv, new TextBlock { Text = name, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis } } },
+            Child = new StackPanel { Children = { cv, new TextBlock { Text = name, FontSize = Fs(11), HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis } } },
         };
         b.MouseEnter += (s, e) => b.BorderBrush = (Brush)FindResource("Accent");
         b.MouseLeave += (s, e) => b.BorderBrush = (Brush)FindResource("Line");
@@ -613,7 +613,7 @@ public partial class MainWindow
         Grid.SetColumn(_cpFadeOut, 2);
         fg.Children.Add(_cpFadeIn); fg.Children.Add(_cpFadeOut);
         sp.Children.Add(fg);
-        _cpAudioNote = new TextBlock { Foreground = (Brush)FindResource("Io"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+        _cpAudioNote = new TextBlock { Foreground = (Brush)FindResource("Io"), FontSize = Fs(11.5), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
         sp.Children.Add(_cpAudioNote);
         sp.Children.Add(InfoLine(Loc.T("insp.audio.line_info"), 11, new Thickness(0, 6, 0, 0), Loc.T("insp.audio.line_info_tip")));
     }
@@ -640,7 +640,7 @@ public partial class MainWindow
         var sp = CPCard(null);
         var head = new Grid();
         head.Children.Add(SecTitle(segs.Count > 1 ? Loc.F("insp.color.title_segs", segs.Count) : Loc.T("insp.color.title_seg")));
-        var reset = new Button { Style = (Style)FindResource("GhostButton"), Content = Loc.T("common.reset"), Height = 22, FontSize = 11.5, Padding = new Thickness(6, 0, 6, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = Loc.T("insp.color.reset_seg_tip") };
+        var reset = new Button { Style = (Style)FindResource("GhostButton"), Content = Loc.T("common.reset"), Height = Hit(22), FontSize = Fs(11.5), Padding = new Thickness(6, 0, 6, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = Loc.T("insp.color.reset_seg_tip") };
         reset.Click += (s, e) => ResetSegsColor(SelectedSegs());
         head.Children.Add(reset);
         sp.Children.Add(head);
@@ -657,7 +657,7 @@ public partial class MainWindow
         _cpContrast = P(Loc.T("insp.color.contrast"), 0.2, 2.5, 1, 1);
         _cpSat = P(Loc.T("insp.color.sat"), 0, 3, 1, 2);
         _cpGamma = P(Loc.T("insp.color.gamma"), 0.3, 3, 1, 3);
-        var fxl = new Button { Style = (Style)FindResource("GhostButton"), Height = 26, FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(4, 0, 6, 0), Margin = new Thickness(-4, 2, 0, 0),
+        var fxl = new Button { Style = (Style)FindResource("GhostButton"), Height = Hit(26), FontSize = Fs(11.5), HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(4, 0, 6, 0), Margin = new Thickness(-4, 2, 0, 0),
             Content = _fxKey == "none" ? Loc.T("insp.color.fx_link_none") : Loc.F("insp.color.fx_link", Effects.Name(_fxKey)), ToolTip = Loc.T("insp.color.fx_link_tip") };
         fxl.Click += (s, e) => { ClearSelection(); ShowInspectorTab(InspKind.Project, "color"); };
         sp.Children.Add(fxl);
@@ -822,7 +822,7 @@ public partial class MainWindow
                 _cpDur.Inlines.Add(new System.Windows.Documents.Run(Loc.T("insp.speed.duration") + "  ") { Foreground = (Brush)FindResource("TextDim") });
                 _cpDur.Inlines.Add(new System.Windows.Documents.Run($"{T1(before)} → ") { Foreground = (Brush)FindResource("TextDim") });
                 _cpDur.Inlines.Add(new System.Windows.Documents.Run(T1(after)) { FontWeight = FontWeights.SemiBold });
-                if (!same) _cpDur.Inlines.Add(new System.Windows.Documents.Run("  · " + Loc.T("insp.speed.differ")) { Foreground = (Brush)FindResource("TextFaint"), FontSize = 11.5 });
+                if (!same) _cpDur.Inlines.Add(new System.Windows.Documents.Run("  · " + Loc.T("insp.speed.differ")) { Foreground = (Brush)FindResource("TextFaint"), FontSize = Fs(11.5) });
             }
             if (_cpRev != null) { bool all = looks.All(s => s.Reverse), none = looks.All(s => !s.Reverse); _cpRev.IsThreeState = !all && !none; _cpRev.IsChecked = all ? true : none ? false : null; }
             if (_cpPitch != null) { bool all = looks.All(s => !s.PitchShift), none = looks.All(s => s.PitchShift); _cpPitch.IsThreeState = !all && !none; _cpPitch.IsChecked = all ? true : none ? false : null; }
@@ -910,7 +910,7 @@ public partial class MainWindow
         var host = EdCard();
         var head = new Grid();
         head.Children.Add(SecTitle(Loc.T("insp.color.title_layer")));
-        var reset = new Button { Style = (Style)FindResource("GhostButton"), Content = Loc.T("common.reset"), Height = 22, FontSize = 11.5, Padding = new Thickness(6, 0, 6, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = Loc.T("insp.color.reset_layer_tip") };
+        var reset = new Button { Style = (Style)FindResource("GhostButton"), Content = Loc.T("common.reset"), Height = Hit(22), FontSize = Fs(11.5), Padding = new Thickness(6, 0, 6, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = Loc.T("insp.color.reset_layer_tip") };
         reset.Click += (s, e) =>
         {
             if (!L.HasColor) { Toast(Loc.T("insp.color.no_custom_layer")); return; }
@@ -1055,10 +1055,10 @@ public partial class MainWindow
         foreach (var p in SubStyle.Presets)
         {
             var pr = p;
-            var tb = new TextBlock { Text = SubStyle.DisplayName(pr.Name), FontFamily = new FontFamily(pr.Font), FontWeight = pr.Bold ? FontWeights.Bold : FontWeights.Normal, Foreground = new SolidColorBrush(pr.Fill), FontSize = 12.5 };
+            var tb = new TextBlock { Text = SubStyle.DisplayName(pr.Name), FontFamily = new FontFamily(pr.Font), FontWeight = pr.Bold ? FontWeights.Bold : FontWeights.Normal, Foreground = new SolidColorBrush(pr.Fill), FontSize = Fs(12.5) };
             var chip = new Border
             {
-                Child = tb, Padding = new Thickness(10, 5, 10, 6), Margin = new Thickness(0, 0, 6, 6), CornerRadius = new CornerRadius(7), Cursor = Cursors.Hand,
+                Child = tb, Padding = new Thickness(10, 5, 10, 6), Margin = new Thickness(0, 0, 6, 6), CornerRadius = new CornerRadius(7), Cursor = PressCursor,
                 Background = pr.Box ? new SolidColorBrush(Color.FromArgb(0xFF, 0x05, 0x05, 0x07)) : (Brush)FindResource("Bg0"), BorderThickness = new Thickness(1.5),
                 BorderBrush = pr.SameLook(st) ? (Brush)FindResource("Accent") : (Brush)FindResource("Line"),
             };

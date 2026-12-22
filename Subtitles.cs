@@ -289,7 +289,7 @@ public static class SubIO
         var ths = new List<System.Threading.Thread>();
         for (int k = 0; k < nt; k++)
         {
-            ths.Add(DrawOnThread(() =>
+            void Work()
             {
                 try
                 {
@@ -302,7 +302,11 @@ public static class SubIO
                     }
                 }
                 catch (Exception ex) { err = ex; }
-            }));
+            }
+#if MAC
+            if (nt == 1) { Work(); break; }   // drawing works on every thread here: nothing to wait for
+#endif
+            ths.Add(DrawOnThread(Work));
         }
         foreach (var th in ths) th.Join();
         if (err != null) throw err;

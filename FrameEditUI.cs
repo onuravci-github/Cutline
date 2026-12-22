@@ -308,7 +308,7 @@ public partial class MainWindow
     void BuildOffChip(Grid host)
     {
         var amber = new SolidColorBrush(Color.FromRgb(0xF5, 0xB0, 0x4C));
-        _offChipText = new TextBlock { FontSize = 12.5, Foreground = amber, VerticalAlignment = VerticalAlignment.Center };
+        _offChipText = new TextBlock { FontSize = Fs(12.5), Foreground = amber, VerticalAlignment = VerticalAlignment.Center };
         var go = new Border
         {
             Background = (Brush)FindResource("Accent"), CornerRadius = new CornerRadius(7), Padding = new Thickness(9, 3, 9, 4), Margin = new Thickness(10, 0, 0, 0),
@@ -318,7 +318,7 @@ public partial class MainWindow
         {
             Background = new SolidColorBrush(Color.FromArgb(0xF0, 0x2A, 0x21, 0x14)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x90, 0xF5, 0xB0, 0x4C)), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 4, 5, 4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(0, 0, 0, 12), Cursor = Cursors.Hand, Visibility = Visibility.Collapsed,
+            Margin = new Thickness(0, 0, 0, 12), Cursor = PressCursor, Visibility = Visibility.Collapsed,
             ToolTip = Loc.T("frame.offchip_tip"),
             Child = new StackPanel
             {
@@ -411,7 +411,7 @@ public partial class MainWindow
         {
             Style = (Style)FindResource("GhostButton"), Height = 42, MinWidth = 44, Padding = new Thickness(6, 0, 6, 0), ToolTip = tip, Focusable = false, Margin = new Thickness(1),
             Foreground = (Brush)FindResource("Text"), HorizontalContentAlignment = HorizontalAlignment.Center,
-            Content = new StackPanel { Children = { ic, new TextBlock { Text = cap, FontSize = 10.5, Margin = new Thickness(0, 3, 0, 0), HorizontalAlignment = HorizontalAlignment.Center } } },
+            Content = new StackPanel { Children = { ic, new TextBlock { Text = cap, FontSize = Fs(10.5), Margin = new Thickness(0, 3, 0, 0), HorizontalAlignment = HorizontalAlignment.Center } } },
         };
         b.Click += (s, e) => { a(); e.Handled = true; };
         _fbBtns[key] = b;

@@ -82,11 +82,11 @@ public partial class MainWindow
         }
         BtnPanelIcon.Text = hide ? "\uE76B" : "\uE76C";
         // UX round 2: when hidden a visible labelled button stays at the edge ("Properties"); when shown a thin arrow
-        BtnPanel.Width = hide ? 26 : 16; BtnPanel.Height = hide ? 104 : 46; BtnPanel.Opacity = hide ? 1 : 0.75;
+        BtnPanel.Width = Hit(hide ? 26 : 16); BtnPanel.Height = hide ? 104 : 46; BtnPanel.Opacity = hide ? 1 : 0.75;
         BtnPanel.Background = hide ? (Brush)FindResource("Bg3") : Brushes.Transparent;
         BtnPanel.Content = hide
             ? new StackPanel { Children = { new TextBlock { Text = "\uE76B", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 9, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 6) },
-                                             new TextBlock { Text = Loc.T("settings.panel.properties"), FontFamily = FontFamily, FontSize = 11.5, LayoutTransform = new RotateTransform(90), HorizontalAlignment = HorizontalAlignment.Center } } }
+                                             new TextBlock { Text = Loc.T("settings.panel.properties"), FontFamily = FontFamily, FontSize = Fs(11.5), LayoutTransform = new RotateTransform(90), HorizontalAlignment = HorizontalAlignment.Center } } }
             : BtnPanelIcon;
         BtnPanel.ToolTip = Loc.F(hide ? "settings.panel.show_right" : "settings.panel.hide_right", KeyMap.Pretty(KeyMap.Get("panel")));
     }
@@ -250,6 +250,9 @@ public partial class MainWindow
         _edit.LastExport = exChanged ? null : old.LastExport;
         if (!string.Equals(old.ExportDir ?? "", _edit.ExportDir ?? "", StringComparison.OrdinalIgnoreCase)) _edit.LastExportDir = "";
         AppSettings.Replace(_edit);
+#if MAC
+        MacMenu.Keys();   // changed shortcuts in the menu bar
+#endif
         // applied immediately
         _autoTimer.Interval = TimeSpan.FromSeconds(Math.Max(10, _edit.AutoSaveSec));
         if (_edit.AutoSaveSec > 0) _autoTimer.Start(); else _autoTimer.Stop();
@@ -344,7 +347,7 @@ public partial class MainWindow
             if (d.ShowDialog(this) == true) tb.Text = d.FolderName;
         };
         Grid.SetColumn(pick, 1); g.Children.Add(pick);
-        var clr = new Button { Content = "", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 10, Width = 30, Height = 30, Margin = new Thickness(4, 0, 0, 0), ToolTip = Loc.T("settings.folder.reset_tip"), Style = (Style)FindResource("IconButton") };
+        var clr = new Button { Content = "", FontFamily = (FontFamily)FindResource("Icons"), FontSize = Fs(10), Width = 30, Height = 30, Margin = new Thickness(4, 0, 0, 0), ToolTip = Loc.T("settings.folder.reset_tip"), Style = (Style)FindResource("IconButton") };
         clr.Click += (o, e) => tb.Text = "";
         Grid.SetColumn(clr, 2); g.Children.Add(clr);
         return g;
@@ -365,7 +368,7 @@ public partial class MainWindow
                 Row(Loc.T("settings.general.export_dir"), FolderPicker(e.ExportDir, Loc.T("settings.general.export_dir_empty"), v => e.ExportDir = v), Loc.F("settings.general.export_dir_hint", Path.Combine(defProj, Loc.T("export.default_folder"))));
                 Row(Loc.T("settings.general.project_dir"), FolderPicker(e.ProjectDir, Loc.F("settings.general.project_dir_empty", defProj), v => e.ProjectDir = v));
                 var name = new TextBox { Text = e.NamePattern, Height = 30, VerticalContentAlignment = VerticalAlignment.Center };
-                var ex = new TextBlock { Foreground = (Brush)FindResource("TextFaint"), FontSize = 11.5, Margin = new Thickness(200, 0, 0, 14), TextWrapping = TextWrapping.Wrap };
+                var ex = new TextBlock { Foreground = (Brush)FindResource("TextFaint"), FontSize = Fs(11.5), Margin = new Thickness(200, 0, 0, 14), TextWrapping = TextWrapping.Wrap };
                 ex.ToolTip = Loc.T("settings.general.name_tokens");   // Turkish UI shows {ad} {tarih} {saat}, English {name} {date} {time}; both are accepted
                 void Ex() { e.NamePattern = name.Text; ex.Text = Loc.F("settings.general.name_example", e.OutName(_projPath ?? _src ?? Loc.T("settings.general.sample_project") + AppPaths.ProjectExt) + ".mp4"); }
                 name.TextChanged += (o, a) => Ex();
@@ -475,7 +478,7 @@ public partial class MainWindow
                 void Mark() { foreach (var b in sws) b.BorderThickness = new Thickness(string.Equals((string)b.Tag, e.Accent, StringComparison.OrdinalIgnoreCase) ? 2 : 0); }
                 foreach (var c in AppSettings.AccentPresets)
                 {
-                    var b = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Margin = new Thickness(0, 0, 8, 6), Cursor = Cursors.Hand, Tag = c, BorderBrush = Brushes.White,
+                    var b = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Margin = new Thickness(0, 0, 8, 6), Cursor = PressCursor, Tag = c, BorderBrush = Brushes.White,
                         Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(c)) };
                     b.MouseLeftButtonUp += (o, a) => { e.Accent = c; hex.Text = c; Mark(); };
                     sws.Add(b); sw.Children.Add(b);
@@ -522,7 +525,7 @@ public partial class MainWindow
                 warn.Visibility = Visibility.Collapsed;
             };
             Grid.SetColumn(btn, 1); g.Children.Add(btn);
-            var rs = new Button { Content = "", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 11, Width = 30, Height = 30, Margin = new Thickness(4, 0, 0, 0), Style = (Style)FindResource("IconButton"), ToolTip = Loc.F("settings.keys.default_tip", KeyMap.Pretty(a.Default)) };
+            var rs = new Button { Content = "", FontFamily = (FontFamily)FindResource("Icons"), FontSize = Fs(11), Width = 30, Height = 30, Margin = new Thickness(4, 0, 0, 0), Style = (Style)FindResource("IconButton"), ToolTip = Loc.F("settings.keys.default_tip", KeyMap.Pretty(a.Default)) };
             rs.Click += (o, e) => { _edit.Keys.Remove(act.Id); btn.Content = KeyMap.Pretty(act.Default); btn.ClearValue(Border.BorderBrushProperty); if (_capBtn == btn) { _capBtn = null; _capId = null; } };
             Grid.SetColumn(rs, 2); g.Children.Add(rs);
             _setPage.Children.Add(g);

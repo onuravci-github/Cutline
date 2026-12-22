@@ -53,7 +53,7 @@ public partial class MainWindow
         title.Inlines.Add(new System.Windows.Documents.Run(Loc.T("gallery.title")));
         title.Inlines.Add(new System.Windows.Documents.Run($"   {System.IO.Path.GetFileName(_clips[ci - 1].Path)} → {System.IO.Path.GetFileName(c.Path)}") { FontSize = 12, FontWeight = FontWeights.Normal, Foreground = (Brush)FindResource("TextDim") });
         head.Children.Add(title);
-        var close = new Button { Content = "", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 11, Style = (Style)FindResource("IconButton"), HorizontalAlignment = HorizontalAlignment.Right };
+        var close = new Button { Content = "", FontFamily = (FontFamily)FindResource("Icons"), FontSize = Fs(11), Style = (Style)FindResource("IconButton"), HorizontalAlignment = HorizontalAlignment.Right };
         close.Click += (o, e) => CloseGallery();
         head.Children.Add(close);
         DockPanel.SetDock(head, Dock.Top);
@@ -69,7 +69,7 @@ public partial class MainWindow
             chip.Checked += (o, e) => { PushUndo(Loc.T("lib.undo.trans_dur")); c.TransDur = dv; TransitionsChanged(c); ClipsListChanged(); };
             foot.Children.Add(chip);
         }
-        var note = new TextBlock { Text = Loc.T("gallery.hint"), Foreground = (Brush)FindResource("TextFaint"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
+        var note = new TextBlock { Text = Loc.T("gallery.hint"), Foreground = (Brush)FindResource("TextFaint"), FontSize = Fs(11.5), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
         foot.Children.Add(note);
         DockPanel.SetDock(foot, Dock.Bottom);
         root.Children.Add(foot);
@@ -87,7 +87,7 @@ public partial class MainWindow
             if (kind.Key == "none") ph.Child = new TextBlock { Text = "", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 22, Foreground = (Brush)FindResource("TextFaint"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var sp = new StackPanel();
             sp.Children.Add(ph);
-            sp.Children.Add(new TextBlock { Text = kind.Name, FontSize = 11.5, Margin = new Thickness(2, 6, 2, 0), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Width = tw });
+            sp.Children.Add(new TextBlock { Text = kind.Name, FontSize = Fs(11.5), Margin = new Thickness(2, 6, 2, 0), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Width = tw });
             var tile = new Border
             {
                 Child = sp, Padding = new Thickness(6), Margin = new Thickness(0, 0, 10, 10), CornerRadius = new CornerRadius(10), Cursor = Cursors.Hand,

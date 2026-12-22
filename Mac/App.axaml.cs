@@ -44,6 +44,7 @@ public partial class App : Application
             life.MainWindow = w;
             life.ShutdownMode = ShutdownMode.OnMainWindowClose;
             MacMenu.Install(w);
+            Dispatcher.UIThread.Post(() => MacMenu.Translate(this));   // Avalonia has added its own entries by now
             life.Exit += (_, _) => Updates.AtExit();
             // projects and videos opened from Finder
             if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime act)

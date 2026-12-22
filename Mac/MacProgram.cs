@@ -15,6 +15,8 @@ static class MacProgram
             = Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
         if (args.Length > 0 && args[0] == "--cli")
         {
+            // ffmpeg reads keys from its input ("q" ends it), and in the background of a Terminal that would stop it for ever: the command line has no input
+            if (!OperatingSystem.IsWindows() && open("/dev/null", 0) is >= 0 and var none) dup2(none, 0);
             Hidden();
             return CutlineCli.Program.Start(args[1..]);
         }
@@ -26,6 +28,9 @@ static class MacProgram
         bool shots = App.ShotDir != null;
         return (shots ? Hidden(false) : Build().UsePlatformDetect()).StartWithClassicDesktopLifetime(args);
     }
+
+    [System.Runtime.InteropServices.DllImport("libc")] static extern int open([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPUTF8Str)] string path, int flags);
+    [System.Runtime.InteropServices.DllImport("libc")] static extern int dup2(int from, int to);
 
     static AppBuilder Build() => AppBuilder.Configure<App>().With(MacFonts.Options())
         .With(new AvaloniaNativePlatformOptions { OverlayPopups = false })

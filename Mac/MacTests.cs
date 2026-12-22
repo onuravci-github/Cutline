@@ -19,12 +19,13 @@ namespace VideoEditor
         public static AInput.PointerPressedEventArgs PressArgs(Control c, AInput.MouseButton b = AInput.MouseButton.Left) => new(c, new AInput.Pointer(1, AInput.PointerType.Mouse, true), c, default, 0,
             new AInput.PointerPointProperties(b == AInput.MouseButton.Left ? AInput.RawInputModifiers.LeftMouseButton : AInput.RawInputModifiers.RightMouseButton, b == AInput.MouseButton.Left ? AInput.PointerUpdateKind.LeftButtonPressed : AInput.PointerUpdateKind.RightButtonPressed), 0);
         static readonly List<string> Bad = new(); static int _n;
-        static void Check(string what, bool ok, string got = "") { _n++; Console.WriteLine((ok ? "ok    " : "FAIL  ") + what + (ok ? "" : "   got: " + got)); if (!ok) Bad.Add(what); }
+        static void Check(string what, bool ok, string got = "") { _n++; Console.WriteLine((ok ? "ok    " : "FAIL  ") + what + (got.Length == 0 ? "" : ok ? "   · " + got : "   got: " + got)); if (!ok) Bad.Add(what); }
 
         /// <summary>"Cutline --selftest": the bridge and the Mac parts, without a window.</summary>
         public static int Run()
         {
             try { Pictures(); Engine(); Paths(); } catch (Exception e) { Check("no exception", false, e.ToString()); }
+            foreach (var b in Bad) Console.WriteLine("FAILED: " + b);
             Console.WriteLine($"{_n - Bad.Count} of {_n} passed");
             return Bad.Count == 0 ? 0 : 1;
         }
@@ -55,12 +56,15 @@ namespace VideoEditor
             while (d.FreeBuffer() is >= 0 and var i && w < 6) { d.Write(i, b, b.Length); w++; }
             Check("sound: all buffers taken", w == 6 && d.FreeBuffer() < 0, w.ToString());
             Check("sound: stands still before the start", d.Played < 0.001, d.Played.ToString("0.000"));
-            var real = System.Diagnostics.Stopwatch.StartNew(); d.Resume(); Thread.Sleep(320); double t = d.Played; d.Pause(); Thread.Sleep(120); double t2 = d.Played;
-            Check("sound: runs in real time, stops when paused", t is > 0.12 and < 0.5 && t2 - t < 0.05, $"{t:0.000} {t2:0.000}");
-            d.Resume(); Thread.Sleep(700); Check("sound: finished", d.AllFree, d.Played.ToString("0.000"));
+            // the output device may need a moment to start (seconds on GitHub's virtual Mac): measured apart from the clock
+            var real = System.Diagnostics.Stopwatch.StartNew(); d.Resume(); double started = real.Elapsed.TotalSeconds; bool Until(Func<bool> f, double s) { var w0 = System.Diagnostics.Stopwatch.StartNew(); while (!f() && w0.Elapsed.TotalSeconds < s) Thread.Sleep(2); return f(); }
+            Check("sound: begins to play", Until(() => d.Played > 0.001, 4), $"{d.GetType().Name}, start call {started:0.000} s, first sound after {real.Elapsed.TotalSeconds:0.000} s");
+            double t0 = d.Played; real.Restart(); Thread.Sleep(250); double t = d.Played, r1 = real.Elapsed.TotalSeconds; d.Pause(); Thread.Sleep(120); double t2 = d.Played;
+            Check("sound: runs in real time, stops when paused", t - t0 > r1 - 0.12 && t - t0 < r1 + 0.08 && t2 - t < 0.06, $"{t - t0:0.000} s in {r1:0.000} s, then {t2 - t:0.000} s while paused");
+            d.Resume(); bool all = Until(() => d.AllFree, 4); Check("sound: finished", all, d.Played.ToString("0.000"));
             // the clock over a longer time (a clock counted at the device's rate instead of 48 kHz would be 8 % off) and after a gap
             using var d2 = AudioDevice.Open(6, 19200); int given = 0; void Fill() { while (given < 25 && d2.FreeBuffer() is >= 0 and var i) { d2.Write(i, b, b.Length); given++; } }
-            Fill(); d2.Resume(); for (int i = 0; i < 100 && d2.Played < 0.2; i++) { Fill(); Thread.Sleep(5); }
+            Fill(); d2.Resume(); for (int i = 0; i < 800 && d2.Played < 0.2; i++) { Fill(); Thread.Sleep(5); }
             double a0 = d2.Played; real.Restart(); while (real.Elapsed.TotalSeconds < 2) { Fill(); Thread.Sleep(5); }
             double got = d2.Played - a0, was = real.Elapsed.TotalSeconds; Check("sound: clock keeps the right speed", Math.Abs(got / was - 1) < 0.04, $"{got:0.000} s in {was:0.000} s");
             Thread.Sleep(900); given = 23; Fill(); double end = d2.Played; Thread.Sleep(80); double after = d2.Played;
@@ -171,6 +175,8 @@ namespace VideoEditor
             await Click(BtnNextFrame); Ok("click: next frame", _pos > pos0 + 0.01, $"{pos0:0.###} → {_pos:0.###}");
             await Press(Key.Right, AInput.RawInputModifiers.Shift); Ok("key: Shift+→ one second", Math.Abs(_pos - pos0 - FrameT - 1) < 0.1, $"{_pos:0.###}");
             await Press(Key.Home); Ok("key: Home", _pos < 0.05, $"{_pos:0.###}");
+
+            await MenuTests();
 
             // ---- playing: picture and sound clock run together
             await Press(Key.Space); Ok("key: Space plays", _playing);
@@ -291,6 +297,42 @@ namespace VideoEditor
             await Click(BtnExClose);
         }
 
+        /// <summary>The menu bar, each key once, questions, and the buttons of the track headers.</summary>
+        async Task MenuTests()
+        {
+            var bar = NativeMenu.GetMenu(this); var app = NativeMenu.GetMenu(Application.Current);
+            string Heads(IEnumerable<NativeMenuItemBase> l) => string.Join(" | ", l.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header));
+            // on a Mac Avalonia adds the system's entries; here they are put in as it does
+            if (!app.Items.OfType<NativeMenuItem>().Any(i => i.Header == Loc.T("mac.menu.services"))) { foreach (var h in new[] { "Services", "Hide Cutline", "Hide Others", "Show All", "Quit" }) app.Add(new NativeMenuItem(h)); MacMenu.Translate(Application.Current); }
+            Ok("app menu in one language", Heads(app.Items) == string.Join(" | ", new[] { "about", "settings", "updates", "services", "hide", "hide_others", "show_all", "quit" }.Select(k => Loc.T("mac.menu." + k))), Heads(app.Items));
+            Ok("File, Edit, View, Window, Help", Heads(bar.Items) == string.Join(" | ", new[] { "mac.menu.file", "mac.menu.edit", "mac.menu.view", "mac.menu.window", "main.help" }.Select(k => Loc.T(k))), Heads(bar.Items));
+            var all = MacMenu.All(bar).Concat(MacMenu.All(app)).ToList(); var keyed = all.Where(i => i.Gesture != null).ToList();
+            Ok("every key in the menus once, always with ⌘", keyed.Count > 18 && keyed.Select(i => i.Gesture).Distinct().Count() == keyed.Count && keyed.All(i => (i.Gesture.KeyModifiers & (AInput.KeyModifiers.Meta | AInput.KeyModifiers.Control)) != 0), string.Join(" ", keyed.Select(i => i.Header + "=" + i.Gesture)));
+            void Choose(string head) => ((INativeMenuItemExporterEventsImplBridge)all.First(i => i.Header == head)).RaiseClicked();
+            string undo = all.First(i => i.Gesture is { Key: AInput.Key.Z } g && (g.KeyModifiers & AInput.KeyModifiers.Shift) == 0).Header;
+            // the same press arrives through the menu and through the window (or the other way round): it counts once
+            double now = 1; var old = MacMenu.EventTime; MacMenu.EventTime = () => now;
+            try
+            {
+                bool f0 = (ChkFlipH.IsChecked == true); int u0 = _undo.Count;
+                ShowInspectorTab(InspKind.Project, "general"); await Wait(200); for (int i = 0; i < 4; i++) { await Click(ChkFlipH); await Wait(700); }
+                int u1 = _undo.Count; now++; Choose(undo); await Press(Key.Z, Cmd); int u2 = _undo.Count; now++; await Press(Key.Z, Cmd); Choose(undo); await Wait(); int u3 = _undo.Count;
+                Ok("⌘Z through menu and window counts once", u1 - u2 == 1 && u2 - u3 == 1, $"{u0} {u1} {u2} {u3}");
+                now++; await Press(Key.Z, Cmd); now++; await Press(Key.Z, Cmd); Ok("two presses count twice", u3 - _undo.Count == 2, $"{u3} → {_undo.Count}"); Ok("back where it was", (ChkFlipH.IsChecked == true) == f0);
+                HelpOverlay.IsVisible = true; now++; await Press(Key.W, Cmd); Ok("⌘W closes what lies on top", !HelpOverlay.IsVisible && IsVisible);
+            }
+            finally { MacMenu.EventTime = old; }
+            // a new shortcut in Settings: also one that a menu entry has now
+            _setTab = "keys"; ShowSettings(); await Wait(300); var kb = FindAll<Button>(SettingsOverlay).First(b => b.Content as string == KeyMap.Pretty("K")); await Click(kb);
+            Choose(all.First(i => i.Gesture is { Key: AInput.Key.D }).Header); await Wait(); Ok("Settings records a ⌘ key, the menu doesn't take it", !RecordsKey && SettingsOverlay.IsVisible && _keyWarn.IsVisible, _keyWarn?.Text ?? ""); CloseSettings();
+            // questions
+            var q = Ask("?", "?", "Replace", "Cancel", true); await Wait(); await Press(Key.Enter); Ok("Return doesn't press what can't be undone", DialogOverlay.IsVisible && !q.IsCompleted); await Press(Key.Escape); Ok("Esc cancels", q.IsCompleted && !q.Result);
+            q = Ask("?", "?", "OK", "Cancel"); await Wait(); await Press(Key.Enter); Ok("Return presses the main button otherwise", q.IsCompleted && q.Result);
+            // track headers
+            bool m0 = TL.MainMuted; var hb = TL.HeaderButtonCenter(Tracks.Main, "mute");
+            await Click(TL.TranslatePoint(hb.Value, this)); Ok("speaker button of V1", TL.MainMuted != m0); await Click(TL.TranslatePoint(hb.Value, this)); Ok("and back", TL.MainMuted == m0);
+        }
+
         void TestLane(OverlayLayer L) { TLVScroll.Offset = default; TL.ViewTop = 0; TL.Refresh(); }
         static IEnumerable<T> FindAll<T>(Avalonia.Visual v) where T : Avalonia.Visual => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(v).OfType<T>();
         ContextMenu _openMenu => System.Windows.Controls.ContextMenu.LastOpened;
@@ -310,7 +352,9 @@ namespace VideoEditor
             ShowExportDialog(); await Wait(500); Pic("15_export"); ExAdvanced.IsVisible = true; await Wait(200); Pic("15_export_advanced"); await Press(Key.Escape);
             await Click(BtnProject); await Wait(200); Pic("16_project_menu"); _openMenu?.Close();
             await Click(BtnAspect); await Wait(200); Pic("17_aspect_menu"); _openMenu?.Close();
-            _ = Ask(Loc.T("project.ask_save_title"), Loc.T("project.ask_save_text"), Loc.T("common.save"), Loc.T("common.cancel")); await Wait(200); Pic("18_question"); CloseDialog(0);
+            _ = AskChoice(Loc.T("project.ask_save_title"), Loc.T("project.ask_save_text"), Loc.T("common.save"), Loc.T("project.dont_save"), Loc.T("common.cancel")); await Wait(200); Pic("18_question"); CloseDialog(0);
+            _ = Ask(Loc.T("export.ask.exists_title"), Loc.F("export.ask.exists_text", "video.mp4"), Loc.T("export.ask.overwrite"), Loc.T("common.cancel"), true); await Wait(200); Pic("18_question_no_undo"); CloseDialog(0);
+            Width = 1440; Height = 790; await Wait(500); Pic("19_macbook");
             Width = 1080; Height = 700; await Wait(500); Pic("19_small_window");
             foreach (var n in new[] { "notify", "update" }) { _shotDir = _mt; if (n == "notify") await NotifySelfTest(); else await UpdateSelfTest(); _shotDir = null; }
         }

@@ -31,7 +31,7 @@ public partial class MainWindow
         public bool Hover;
     }
 
-    const double DefaultMediaW = 320;
+    static readonly double DefaultMediaW = Sz(320, 360);
     readonly List<MediaItem> _media = new();
     /// Selected media tiles (selection inside the library; independent of the timeline selection)
     readonly HashSet<MediaItem> _mediaSel = new();
@@ -85,7 +85,7 @@ public partial class MainWindow
         _mediaEmpty = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 40, 8, 0) };
         _mediaEmpty.Children.Add(new TextBlock { Text = "\uE8B9", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 30, Foreground = (Brush)FindResource("TextFaint"), HorizontalAlignment = HorizontalAlignment.Center });
         _mediaEmpty.Children.Add(new TextBlock { Text = Loc.T("media.empty"), Foreground = (Brush)FindResource("TextDim"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 10, 0, 6) });
-        _mediaEmpty.Children.Add(new TextBlock { Text = Loc.T("media.empty_hint"), Foreground = (Brush)FindResource("TextFaint"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
+        _mediaEmpty.Children.Add(new TextBlock { Text = Loc.T("media.empty_hint"), Foreground = (Brush)FindResource("TextFaint"), FontSize = Fs(11.5), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
         _mediaScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _mediaGrid, Margin = new Thickness(-3, 0, -3, 0), Focusable = true, FocusVisualStyle = null, Background = Brushes.Transparent };
         // click on empty space: clears the media selection (keyboard focus stays in the library)
         _mediaScroll.PreviewMouseLeftButtonDown += (o, e) => { _mediaScroll.Focus(); if (e.OriginalSource is DependencyObject d && FindTile(d) == null) ClearMediaSelection(); };
@@ -149,8 +149,8 @@ public partial class MainWindow
             _libCollapsed = false;
             MediaPanel.Visibility = MediaSplitter.Visibility = Visibility.Visible;
             if (_libArea != null) _libArea.Visibility = Visibility.Visible;
-            MediaCol.MinWidth = 240; MediaSplitCol.Width = new GridLength(12);
-            MediaCol.Width = new GridLength(Math.Clamp(AppSettings.Cur.MediaWidth, 240, 600));
+            MediaCol.MinWidth = Sz(240, 290); MediaSplitCol.Width = new GridLength(12);
+            MediaCol.Width = new GridLength(Math.Clamp(AppSettings.Cur.MediaWidth, Sz(240, 290), 600));
         }
         BtnMedia.Content = hide ? "\uE76C" : "\uE76B";
         BtnMedia.ToolTip = (hide ? Loc.T("media.lib_open") : Loc.T("media.lib_collapse")) + $" ({KeyMap.Pretty(KeyMap.Get("media"))})";
@@ -375,20 +375,20 @@ public partial class MainWindow
         it.Icon = new TextBlock { FontFamily = (FontFamily)FindResource("Icons"), FontSize = 22, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         thumbBg.Child = new Grid { Children = { it.Icon, it.Img } };
         thumbHost.Children.Add(thumbBg);
-        it.DurText = new TextBlock { FontSize = 10, Foreground = Brushes.White, Margin = new Thickness(4, 1, 4, 1) };
+        it.DurText = new TextBlock { FontSize = Fs(10), Foreground = Brushes.White, Margin = new Thickness(4, 1, 4, 1) };
         var durB = new Border { Background = new SolidColorBrush(Color.FromArgb(0xC8, 0x0D, 0x0E, 0x11)), CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 4, 4), Child = it.DurText };
         thumbHost.Children.Add(durB);
         // "in edit" badge (text, so it isn't confused with the selection border)
         var usedSp = new StackPanel { Orientation = Orientation.Horizontal };
         usedSp.Children.Add(new TextBlock { Text = "\uE73E", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 8.5, Foreground = (Brush)FindResource("Music"), VerticalAlignment = VerticalAlignment.Center });
-        usedSp.Children.Add(new TextBlock { Text = Loc.T("media.in_edit"), FontSize = 9.5, Foreground = Brushes.White, Margin = new Thickness(3, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
+        usedSp.Children.Add(new TextBlock { Text = Loc.T("media.in_edit"), FontSize = Fs(9.5), Foreground = Brushes.White, Margin = new Thickness(3, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
         it.Used = new Border { Background = new SolidColorBrush(Color.FromArgb(0xD0, 0x0D, 0x0E, 0x11)), CornerRadius = new CornerRadius(4), Padding = new Thickness(4, 1, 5, 1), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4), Visibility = Visibility.Collapsed,
             ToolTip = Loc.T("media.in_edit_tip"), Child = usedSp };
         thumbHost.Children.Add(it.Used);
         // + : add at the playhead (video to the main track, image to an upper track)
-        var plusTxt = new TextBlock { Text = "\uE710", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 11, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var plusTxt = new TextBlock { Text = "\uE710", FontFamily = (FontFamily)FindResource("Icons"), FontSize = Fs(11), Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var plus = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 4, 4, 0), Cursor = Cursors.Hand, Child = plusTxt, Tag = "plus",
+            Margin = new Thickness(0, 4, 4, 0), Cursor = PressCursor, Child = plusTxt, Tag = "plus",
             ToolTip = it.Kind == "image" ? Loc.T("media.plus_tip_image") : Loc.T("media.plus_tip_video") };
         it.Plus = plus;
         thumbHost.Children.Add(plus);
@@ -397,14 +397,14 @@ public partial class MainWindow
         if (it.Kind == "video")
         {
             plusTop = new Border { Height = 24, CornerRadius = new CornerRadius(12), Padding = new Thickness(8, 0, 8, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(4, 4, 0, 0), Cursor = Cursors.Hand, Visibility = Visibility.Collapsed, Background = new SolidColorBrush(Color.FromArgb(0xE8, 0x1A, 0x1C, 0x22)),
+                Margin = new Thickness(4, 4, 0, 0), Cursor = PressCursor, Visibility = Visibility.Collapsed, Background = new SolidColorBrush(Color.FromArgb(0xE8, 0x1A, 0x1C, 0x22)),
                 BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
-                Child = new TextBlock { Text = Loc.T("media.plus_top"), FontSize = 10.5, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center },
+                Child = new TextBlock { Text = Loc.T("media.plus_top"), FontSize = Fs(10.5), Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center },
                 ToolTip = Loc.T("media.plus_top_tip") };
             it.PlusTop = plusTop;
             thumbHost.Children.Add(plusTop);
         }
-        var name = new TextBlock { Text = Path.GetFileName(it.Path), FontSize = 11, Foreground = (Brush)FindResource("TextDim"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(2, 5, 2, 0) };
+        var name = new TextBlock { Text = Path.GetFileName(it.Path), FontSize = Fs(11), Foreground = (Brush)FindResource("TextDim"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(2, 5, 2, 0) };
         var sp = new StackPanel { Children = { thumbHost, name } };
         var tile = new Border { Child = sp, Padding = new Thickness(4), Margin = new Thickness(3), CornerRadius = new CornerRadius(9), Cursor = Cursors.Hand, BorderThickness = new Thickness(1.5), Tag = it,
             ToolTip = Loc.F("media.tile_tip", Path.GetFileName(it.Path)) };

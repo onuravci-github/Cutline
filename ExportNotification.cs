@@ -85,7 +85,7 @@ public sealed class ExportToast : Window
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
         Topmost = true; ShowInTaskbar = false; ShowActivated = false; ResizeMode = ResizeMode.NoResize; Focusable = false;
         SizeToContent = SizeToContent.WidthAndHeight;
-        FontFamily = new FontFamily("Segoe UI"); FontSize = 12.5;
+        FontFamily = new FontFamily("Segoe UI"); FontSize = Fs(12.5);
         Title = Loc.T("notify.export.title");
         UseLayoutRounding = true; TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
 
@@ -100,7 +100,7 @@ public sealed class ExportToast : Window
         head.Children.Add(AppIcon());
         var titles = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         titles.Children.Add(new TextBlock { Text = Loc.T("notify.export.title"), FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = text });
-        titles.Children.Add(new TextBlock { Text = "Cutline", FontSize = 11, Foreground = dim, Margin = new Thickness(0, 1, 0, 0) });
+        titles.Children.Add(new TextBlock { Text = "Cutline", FontSize = Fs(11), Foreground = dim, Margin = new Thickness(0, 1, 0, 0) });
         Grid.SetColumn(titles, 1); head.Children.Add(titles);
         var close = IconButton("\uE711", Loc.T("common.close"), dim);
         close.Click += (s, e) => { e.Handled = true; Dismiss(); };
@@ -124,7 +124,7 @@ public sealed class ExportToast : Window
         details.Children.Add(new TextBlock
         {
             Text = Path.GetFileName(Path.GetDirectoryName(outPath)) is { Length: > 0 } dn ? dn : Path.GetDirectoryName(outPath),
-            FontSize = 11, Foreground = dim, Margin = new Thickness(0, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis,
+            FontSize = Fs(11), Foreground = dim, Margin = new Thickness(0, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis,
         });
         Grid.SetColumn(details, 1); body.Children.Add(details);
 
@@ -218,7 +218,7 @@ public sealed class ExportToast : Window
             fg.Children.Add(_thumb);
             // play mark
             var play = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = H("#99000000"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            play.Child = new TextBlock { Text = "\uF5B0", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 11, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) };
+            play.Child = new TextBlock { Text = "\uF5B0", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = Fs(11), Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) };
             fg.Children.Add(play);
         }
         if (dur != null)
@@ -226,7 +226,7 @@ public sealed class ExportToast : Window
             {
                 Background = H("#CC000000"), CornerRadius = new CornerRadius(3), Padding = new Thickness(4, 1, 4, 1.5), Margin = new Thickness(0, 0, 4, 4),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
-                Child = new TextBlock { Text = dur, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White },
+                Child = new TextBlock { Text = dur, FontSize = Fs(10.5), FontWeight = FontWeights.SemiBold, Foreground = Brushes.White },
             });
         frame.Child = fg;
         strip.Children.Add(frame);
@@ -236,7 +236,7 @@ public sealed class ExportToast : Window
     static FrameworkElement Chip(string glyph, string text)
     {
         var sp = new StackPanel { Orientation = Orientation.Horizontal };
-        sp.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 11, Foreground = R("TextDim", "#8C93A0"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0) });
+        sp.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = Fs(11), Foreground = R("TextDim", "#8C93A0"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0) });
         sp.Children.Add(new TextBlock { Text = text, FontSize = 12, Foreground = R("Text", "#E7E9EE"), VerticalAlignment = VerticalAlignment.Center });
         return new Border { Background = R("Bg3", "#282C35"), CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 3, 8, 4), Margin = new Thickness(0, 0, 6, 4), Child = sp };
     }
@@ -246,7 +246,7 @@ public sealed class ExportToast : Window
         var sp = new StackPanel { Orientation = Orientation.Horizontal };
         sp.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 7, 0) });
         sp.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
-        var b = new Button { Content = sp, Cursor = Cursors.Hand, Focusable = false, FontSize = 12.5, FontWeight = primary ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(0, 0, 8, 0) };
+        var b = new Button { Content = sp, Cursor = PressCursor, Focusable = false, FontSize = Fs(12.5), FontWeight = primary ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(0, 0, 8, 0) };
         Brush bg = primary ? accent : R("Bg3", "#282C35"), hover = primary ? R("AccentHover", "#9084FF") : R("Bg4", "#333844");
 #if MAC
         b.Style = (Style)Application.Current.FindResource("ToastButton"); b.Background = bg;
@@ -271,9 +271,9 @@ public sealed class ExportToast : Window
 
     internal static Button IconButton(string glyph, string tip, Brush fg)
     {
-        var b = new Button { Width = 26, Height = 26, Focusable = false, Cursor = Cursors.Hand, ToolTip = tip, Foreground = fg };
+        var b = new Button { Width = Hit(26), Height = Hit(26), Focusable = false, Cursor = PressCursor, ToolTip = tip, Foreground = fg };
 #if MAC
-        b.Style = (Style)Application.Current.FindResource("IconButton"); b.FontSize = 10; b.Content = glyph;
+        b.Style = (Style)Application.Current.FindResource("IconButton"); b.FontSize = Fs(10); b.Content = glyph;
 #else
         var t = new ControlTemplate(typeof(Button));
         var f = new FrameworkElementFactory(typeof(Border), "bd");

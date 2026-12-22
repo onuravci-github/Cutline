@@ -46,7 +46,7 @@ public partial class MainWindow
         head.Children.Add(_srcActions);
         var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         _srcTitle = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        _srcInfo = new TextBlock { FontSize = 11.5, Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(0, 2, 0, 0) };
+        _srcInfo = new TextBlock { FontSize = Fs(11.5), Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(0, 2, 0, 0) };
         names.Children.Add(_srcTitle); names.Children.Add(_srcInfo);
         head.Children.Add(names);
         g.Children.Add(head);
@@ -78,7 +78,7 @@ public partial class MainWindow
         g.Children.Add(ctl);
 
         // hint
-        var hint = _srcHint = new TextBlock { Text = SrcHintText, Foreground = (Brush)FindResource("TextFaint"), FontSize = 11.5, Margin = new Thickness(2, 8, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        var hint = _srcHint = new TextBlock { Text = SrcHintText, Foreground = (Brush)FindResource("TextFaint"), FontSize = Fs(11.5), Margin = new Thickness(2, 8, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         Grid.SetRow(hint, 3);
         g.Children.Add(hint);
 

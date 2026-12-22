@@ -216,9 +216,9 @@ public partial class MainWindow
         }
         else
         {
-            var name = new TextBlock { Text = _subFile != null ? Path.GetFileName(_subFile) : Loc.T("subs.manual_subs"), Foreground = (Brush)FindResource("Text"), FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis };
+            var name = new TextBlock { Text = _subFile != null ? Path.GetFileName(_subFile) : Loc.T("subs.manual_subs"), Foreground = (Brush)FindResource("Text"), FontSize = Fs(12.5), TextTrimming = TextTrimming.CharacterEllipsis };
             f.Children.Add(name);
-            f.Children.Add(new TextBlock { Text = Loc.F(_subs.Count == 1 ? "subs.line_count.one" : "subs.line_count.many", _subs.Count), Foreground = (Brush)FindResource("TextDim"), FontSize = 11.5, Margin = new Thickness(0, 2, 0, 10) });
+            f.Children.Add(new TextBlock { Text = Loc.F(_subs.Count == 1 ? "subs.line_count.one" : "subs.line_count.many", _subs.Count), Foreground = (Brush)FindResource("TextDim"), FontSize = Fs(11.5), Margin = new Thickness(0, 2, 0, 10) });
             var row = new Grid { Margin = new Thickness(0, 0, 0, 12) };
             row.ColumnDefinitions.Add(new ColumnDefinition());
             row.ColumnDefinitions.Add(new ColumnDefinition());
@@ -229,6 +229,11 @@ public partial class MainWindow
             var b3 = new Button { Content = "", FontFamily = (FontFamily)FindResource("Icons"), Width = 36, Height = 36, Margin = new Thickness(4, 0, 0, 0), ToolTip = Loc.T("subs.remove_tip"), Foreground = (Brush)FindResource("Danger") };
             b3.Click += async (s, e) => { if (await Ask(Loc.T("subs.ask_remove_title"), Loc.T("subs.ask_remove_text"), Loc.T("subs.remove"), Loc.T("common.cancel"))) { PushUndo(Loc.T("subs.undo.removed")); ClearSubs(); } };
             Grid.SetColumn(b2, 1); Grid.SetColumn(b3, 2);
+#if MAC
+            // larger texts: "Save SRT" gets a row of its own
+            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            b1.Margin = new Thickness(0, 0, 4, 6); b3.Margin = new Thickness(4, 0, 0, 6); b2.Margin = new Thickness(0); Grid.SetColumnSpan(b1, 2); Grid.SetRow(b2, 1); Grid.SetColumn(b2, 0); Grid.SetColumnSpan(b2, 3);
+#endif
             row.Children.Add(b1); row.Children.Add(b2); row.Children.Add(b3);
             f.Children.Add(row);
             f.Children.Add(MkCheck(Loc.T("subs.burn"), _subBurn, v => { _subBurn = v; _subShownKey = null; UpdateSubs(); UpdateExportNote(); }, Loc.T("subs.undo.burn")));
@@ -248,10 +253,10 @@ public partial class MainWindow
         foreach (var p in SubStyle.Presets)
         {
             var pr = p;
-            var tb = new TextBlock { Text = SubStyle.DisplayName(pr.Name), FontFamily = new FontFamily(pr.Font), FontWeight = pr.Bold ? FontWeights.Bold : FontWeights.Normal, Foreground = new SolidColorBrush(pr.Fill), FontSize = 12.5 };
+            var tb = new TextBlock { Text = SubStyle.DisplayName(pr.Name), FontFamily = new FontFamily(pr.Font), FontWeight = pr.Bold ? FontWeights.Bold : FontWeights.Normal, Foreground = new SolidColorBrush(pr.Fill), FontSize = Fs(12.5) };
             var chip = new Border
             {
-                Child = tb, Padding = new Thickness(10, 5, 10, 6), Margin = new Thickness(0, 0, 6, 6), CornerRadius = new CornerRadius(7), Cursor = Cursors.Hand,
+                Child = tb, Padding = new Thickness(10, 5, 10, 6), Margin = new Thickness(0, 0, 6, 6), CornerRadius = new CornerRadius(7), Cursor = PressCursor,
                 Background = pr.Box ? new SolidColorBrush(Color.FromArgb(0xFF, 0x05, 0x05, 0x07)) : (Brush)FindResource("Bg0"), BorderThickness = new Thickness(1.5), Tag = pr,
             };
             chip.MouseLeftButtonUp += (s, e) => { PushUndo(Loc.F("subs.undo.style", SubStyle.DisplayName(pr.Name))); _subStyle = pr.Clone(); SubStyleChanged(); BuildSubTab(); };
@@ -398,7 +403,7 @@ public partial class MainWindow
         var bt = new WrapPanel();
         Button B(string text, string tip, Action a)
         {
-            var b = new Button { Content = text, ToolTip = tip, Height = 28, FontSize = 11.5, Padding = new Thickness(9, 0, 9, 0), Margin = new Thickness(0, 0, 6, 6) };
+            var b = new Button { Content = text, ToolTip = tip, Height = 28, FontSize = Fs(11.5), Padding = new Thickness(9, 0, 9, 0), Margin = new Thickness(0, 0, 6, 6) };
             b.Click += (s, e) => a();
             return b;
         }

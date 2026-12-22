@@ -62,7 +62,7 @@ public class AppSettings
     // ---- layout (remembered automatically)
     public double RightWidth = 340;
     public bool RightHidden;
-    public double MediaWidth = 320;
+    public double MediaWidth = Sz(320, 360);
     public double TimelineH = 360;
     public bool MediaHidden;
     public double WinLeft = double.NaN, WinTop = double.NaN, WinW, WinH;

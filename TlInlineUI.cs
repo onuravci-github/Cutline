@@ -42,9 +42,9 @@ public sealed class MiniSlider : DrawnElement
     static readonly Pen MixedPen = Fr(new Pen(Fr(new SolidColorBrush(Color.FromRgb(0x8C, 0x93, 0xA0))), 1.5));
     static readonly Typeface Face = new("Segoe UI");
 
-    public MiniSlider() { Cursor = Cursors.Hand; Focusable = false; SnapsToDevicePixels = true; }
+    public MiniSlider() { Cursor = PressCursor; Focusable = false; SnapsToDevicePixels = true; }
 
-    double TrackY => ShowLabels ? 10 : ActualHeight / 2;
+    double TrackY => ShowLabels ? Sz(10, 8) : ActualHeight / 2;
     double W => Math.Max(10, ActualWidth - 2 * Pad);
 
     /// x position of a value in the drawing (out-of-range values at the edge)
@@ -122,7 +122,7 @@ public sealed class MiniSlider : DrawnElement
     protected override Size MeasureOverride(Size s) => new(double.IsInfinity(s.Width) ? 100 : s.Width, ShowLabels ? 30 : 18);
 
     /// DD fix 2: tick label size (was 9: unreadable)
-    public const double LabelSize = 10.5;
+    public static readonly double LabelSize = Fs(10.5);
 
     protected override void OnRender(DrawingContext dc)
     {
@@ -202,7 +202,7 @@ public partial class MainWindow
         var dim = (Brush)FindResource("TextDim");
         // target chip
         // fixed width: the sliders should not jump when the target changes
-        _tlTargetText = new TextBlock { FontSize = 11.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        _tlTargetText = new TextBlock { FontSize = Fs(11.5), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         _tlTarget = new Border { Width = 100, CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 10, 0), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center, Child = _tlTargetText };
         ToolTipService.SetShowOnDisabled(_tlTarget, true);
 
@@ -262,8 +262,8 @@ public partial class MainWindow
     (Button, TextBlock, TextBox) TlValueBox(bool speed)
     {
         var tx = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
-        var b = new Button { Style = (Style)FindResource("GhostButton"), Content = tx, Width = 46, Height = 24, Padding = new Thickness(0), Margin = new Thickness(2, 0, 0, 0), ToolTip = speed ? Loc.T("tl.inline.speed_box_tip") : Loc.T("tl.inline.vol_box_tip") };
-        var tb = new TextBox { Width = 46, Height = 24, FontSize = 12, Padding = new Thickness(2, 0, 2, 0), Margin = new Thickness(2, 0, 0, 0), Visibility = Visibility.Collapsed, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
+        var b = new Button { Style = (Style)FindResource("GhostButton"), Content = tx, Width = 46, Height = Hit(24), Padding = new Thickness(0), Margin = new Thickness(2, 0, 0, 0), ToolTip = speed ? Loc.T("tl.inline.speed_box_tip") : Loc.T("tl.inline.vol_box_tip") };
+        var tb = new TextBox { Width = 46, Height = Hit(24), FontSize = 12, Padding = new Thickness(2, 0, 2, 0), Margin = new Thickness(2, 0, 0, 0), Visibility = Visibility.Collapsed, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
         b.Click += (s, e) => BeginTlEdit(speed);
         tb.KeyDown += (s, e) =>
         {

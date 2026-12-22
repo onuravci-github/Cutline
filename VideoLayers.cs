@@ -180,7 +180,7 @@ public partial class MainWindow
         foreach (var (n, a) in new[] { (Loc.T("vlayer.original"), 0.0), ("1:1", 1.0), ("16:9", 16 / 9.0), ("9:16", 9 / 16.0), ("4:5", 0.8) })
         {
             double av = a;
-            var b = new Button { Content = n, Height = 26, FontSize = 11.5, Padding = new Thickness(9, 0, 9, 0), Margin = new Thickness(0, 0, 5, 5) };
+            var b = new Button { Content = n, Height = Hit(26), FontSize = Fs(11.5), Padding = new Thickness(9, 0, 9, 0), Margin = new Thickness(0, 0, 5, 5) };
             if (Math.Abs(L.Aspect - av) < 0.01) b.BorderBrush = (Brush)FindResource("Accent");
             string an = n;
             b.Click += (s, e) => { PushUndo(Loc.F("vlayer.undo.box_aspect", an)); KeepWidth(L, () => L.Aspect = av); LayerVisualChanged(); BuildEditor(); };
@@ -193,7 +193,7 @@ public partial class MainWindow
         foreach (var (k, n) in OverlayRenderer.Masks)
         {
             string key = k;
-            var b = new Button { Content = n, Height = 26, FontSize = 11.5, Padding = new Thickness(9, 0, 9, 0), Margin = new Thickness(0, 0, 5, 5) };
+            var b = new Button { Content = n, Height = Hit(26), FontSize = Fs(11.5), Padding = new Thickness(9, 0, 9, 0), Margin = new Thickness(0, 0, 5, 5) };
             if ((L.Mask ?? "none") == key) b.BorderBrush = (Brush)FindResource("Accent");
             string mn = n;
             b.Click += (s, e) =>
@@ -215,7 +215,7 @@ public partial class MainWindow
             var center = new Button { Content = Loc.T("vlayer.mask_center"), Height = 28, FontSize = 12, Margin = new Thickness(0, 0, 0, 6) };
             center.Click += (s, e) => { PushUndo(Loc.T("vlayer.undo.mask_centered")); L.MaskX = L.MaskY = 0; L.MaskScale = 1; MaskChanged(L); };
             _editorHost.Children.Add(center);
-            _editorHost.Children.Add(new TextBlock { Text = Loc.T("vlayer.mask_hint"), Foreground = (Brush)FindResource("TextFaint"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
+            _editorHost.Children.Add(new TextBlock { Text = Loc.T("vlayer.mask_hint"), Foreground = (Brush)FindResource("TextFaint"), FontSize = Fs(11), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
         }
         if (L.Mask == "rounded")
             _editorHost.Children.Add(MkParam(Loc.T("vlayer.corner"), 0, 1, 0.25, 0.01, 100, "0", L.Corner, v => { L.Corner = v; LayerVisualChanged(); }));

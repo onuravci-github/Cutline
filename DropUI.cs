@@ -769,7 +769,7 @@ public partial class MainWindow
         }
         else _prevGhost.Visibility = Visibility.Collapsed;
         _prevGhostTxt.Text = label;
-        _prevGhostTxt.FontSize = 12.5 / z;
+        _prevGhostTxt.FontSize = Fs(12.5) / z;
         _prevGhostLbl.Background = new SolidColorBrush(Color.FromArgb(0xE8, (byte)(c.R * 0.45), (byte)(c.G * 0.45), (byte)(c.B * 0.45)));
         _prevGhostLbl.BorderBrush = stroke; _prevGhostLbl.BorderThickness = new Thickness(1 / z);
         _prevGhostLbl.CornerRadius = new CornerRadius(_prevGhostTxt.FontSize * 0.45);

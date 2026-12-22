@@ -1,9 +1,13 @@
 #!/bin/bash
-# Builds a project with cutline-cli and exports it in several formats:  test-cli.sh <cutline-cli command> <folder with the test clips> <ffprobe>
-# Leaves test.cutline there for the editor's tests.
+# Builds a project with cutline-cli and exports it in several formats:
+#   test-cli.sh <cutline-cli command> <folder with the test clips> <ffprobe> [log file]
+# Leaves test.cutline there for the editor's tests. Every command has a time limit; one that hangs is named and ended, the rest still runs.
 set -uo pipefail
-cli="$1"; dir="$2"; probe="$3"; cd "$dir"; bad=0
-C() { $cli "$@" --quiet || { echo "FAIL  $*"; bad=1; }; }
+here="$(cd "$(dirname "$0")" && pwd)"
+cli="$1"; dir="$2"; probe="$3"; cd "$dir"; bad=0; log="${4:-$PWD/test-cli.log}"; mkdir -p "$(dirname "$log")"; : > "$log"
+L() { local s=$1; shift; bash "$here/limit.sh" $s "$log" $cli "$@" --quiet || { echo "FAIL  $*" | tee -a "$log"; bad=1; }; }
+C() { L 60 "$@"; }      # changes to the project: about 1 s each
+X() { L 240 "$@"; }     # exports: 15 to 30 s on GitHub's Mac
 P=test.cutline
 C new $P a.mp4 tall.mp4 b.mp4 --mp3 song.mp3 --force
 C set-trans $P 1 fade 0.6
@@ -17,13 +21,14 @@ C add-sub $P 1 2.5 "Bir altyazı"
 C music $P --volume 40% --fade-out 1
 C set $P FxKey cinema
 C validate $P
-C frames $P frames 0.7 2 6
-C export $P out.mp4 --height 360
-C export $P out-cpu.mp4 --height 360 --cpu
-C export $P out.mkv --height 360 --codec hevc
-C export $P out.mp3
+X frames $P frames 0.7 2 6
+X export $P out.mp4 --height 360
+X export $P out-cpu.mp4 --height 360 --cpu
+X export $P out.mkv --height 360 --codec hevc
+X export $P out.mp3
 for f in out.mp4 out-cpu.mp4 out.mkv out.mp3; do
   d=$("$probe" -v error -show_entries format=duration -of csv=p=0 "$f" 2>/dev/null || echo 0)
   if awk "BEGIN{exit !($d > 16.8 && $d < 17.2)}"; then echo "ok    $f  $d s  $("$probe" -v error -select_streams v -show_entries stream=codec_name,width,height -of csv=p=0 "$f")"; else echo "FAIL  $f: $d s"; bad=1; fi
-done
+done | tee -a "$log"
+[ $(grep -c "^FAIL" "$log") = 0 ] || bad=1
 exit $bad

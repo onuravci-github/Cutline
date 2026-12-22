@@ -333,6 +333,7 @@ static class Proj
     /// Warns if the same project is open in Cutline (window title "<name> — Cutline …")
     public static void WarnIfOpen(string path)
     {
+#if !MAC   // macOS doesn't tell the titles of another app's windows
         var name = Path.GetFileNameWithoutExtension(path) + " — ";
         try
         {
@@ -342,6 +343,7 @@ static class Proj
                         Out.Warn("This project is open in Cutline. If it is saved there, this change will be overwritten: close the project in Cutline and reopen it (Project → Recent projects).");
         }
         catch { }
+#endif
     }
 
     // ---- undo / redo (history folder: backups; "redo" subfolder: redo stack)

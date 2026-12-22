@@ -24,9 +24,9 @@ public partial class MainWindow
         var head = new Grid();
         head.ColumnDefinitions.Add(new ColumnDefinition());
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.Children.Add(new TextBlock { Text = Loc.T("fx.ui.hint"), Foreground = (Brush)FindResource("TextFaint"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
-        var refresh = new Button { Style = (Style)FindResource("GhostButton"), Height = 24, FontSize = 11.5, Padding = new Thickness(6, 0, 6, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = Loc.T("fx.ui.refresh_tip") };
-        refresh.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = "\uE72C", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = Loc.T("fx.ui.refresh"), Margin = new Thickness(5, 0, 0, 0) } } };
+        head.Children.Add(new TextBlock { Text = Loc.T("fx.ui.hint"), Foreground = (Brush)FindResource("TextFaint"), FontSize = Fs(11.5), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
+        var refresh = new Button { Style = (Style)FindResource("GhostButton"), Height = Hit(24), FontSize = Fs(11.5), Padding = new Thickness(6, 0, 6, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = Loc.T("fx.ui.refresh_tip") };
+        refresh.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = "\uE72C", FontFamily = (FontFamily)FindResource("Icons"), FontSize = Fs(11), VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = Loc.T("fx.ui.refresh"), Margin = new Thickness(5, 0, 0, 0) } } };
         refresh.Click += (s, e) => _ = RefreshFxThumbs();
         Grid.SetColumn(refresh, 1);
         head.Children.Add(refresh);
@@ -49,7 +49,7 @@ public partial class MainWindow
             var lbl = new Border
             {
                 VerticalAlignment = VerticalAlignment.Bottom, Background = new SolidColorBrush(Color.FromArgb(0xC0, 0x0D, 0x0E, 0x11)), Padding = new Thickness(5, 2, 5, 3),
-                Child = new TextBlock { Text = d.Name, FontSize = 10.5, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis },
+                Child = new TextBlock { Text = d.Name, FontSize = Fs(10.5), Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis },
             };
             var tile = new Border
             {

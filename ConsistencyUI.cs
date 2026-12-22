@@ -24,15 +24,15 @@ public partial class MainWindow
     {
         BtnBusyCancel.Click += (s, e) => BusyCancel();
         // UX round 2: information, not a warning: neutral ⓘ icon, small text
-        _xoText = new TextBlock { FontSize = 11, Foreground = (Brush)FindResource("TextDim"), TextTrimming = TextTrimming.CharacterEllipsis };
-        var icon = new TextBlock { Text = "\uE946", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 11, Foreground = (Brush)FindResource("TextDim"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0) };
-        var go = new TextBlock { Text = Loc.T("cons.badge_preview"), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Text"), Margin = new Thickness(8, 0, 0, 0), TextDecorations = TextDecorations.Underline };
+        _xoText = new TextBlock { FontSize = Fs(11), Foreground = (Brush)FindResource("TextDim"), TextTrimming = TextTrimming.CharacterEllipsis };
+        var icon = new TextBlock { Text = "\uE946", FontFamily = (FontFamily)FindResource("Icons"), FontSize = Fs(11), Foreground = (Brush)FindResource("TextDim"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0) };
+        var go = new TextBlock { Text = Loc.T("cons.badge_preview"), FontSize = Fs(11), FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Text"), Margin = new Thickness(8, 0, 0, 0), TextDecorations = TextDecorations.Underline };
         var sp = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, _xoText, go } };
         _xoBadge = new Border
         {
             Child = sp, Background = new SolidColorBrush(Color.FromArgb(0xE0, 0x15, 0x17, 0x1C)), BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 2, 7, 3), Margin = new Thickness(0, 10, 12, 0), MaxWidth = 360, Opacity = 0.9,
-            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Cursor = Cursors.Hand, Visibility = Visibility.Collapsed,
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Cursor = PressCursor, Visibility = Visibility.Collapsed,
         };
         _xoBadge.MouseLeftButtonUp += (s, e) => { e.Handled = true; _ = RenderOutputPreview(); };
         _xoBadge.MouseLeftButtonDown += (s, e) => e.Handled = true;   // don't let it reach the preview's play / selection handler

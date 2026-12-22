@@ -1067,7 +1067,7 @@ public partial class MainWindow : Window
             var row = new Border
             {
                 CornerRadius = new CornerRadius(7), Padding = new Thickness(8, 5, 4, 5), Margin = new Thickness(0, 0, 0, 4),
-                Background = sel ? soft : bg2, BorderBrush = sel ? acc : Brushes.Transparent, BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
+                Background = sel ? soft : bg2, BorderBrush = sel ? acc : Brushes.Transparent, BorderThickness = new Thickness(1), Cursor = PressCursor,
             };
             var g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
@@ -1076,12 +1076,12 @@ public partial class MainWindow : Window
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
-            var num = new TextBlock { Text = "#" + (i + 1), Foreground = sel ? Brushes.White : dim, FontWeight = FontWeights.SemiBold, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
+            var num = new TextBlock { Text = "#" + (i + 1), Foreground = sel ? Brushes.White : dim, FontWeight = FontWeights.SemiBold, FontSize = Fs(11.5), VerticalAlignment = VerticalAlignment.Center };
             var tbS = MiniBox(TimeFmt.Fmt(sg.Start), v => EditSeg(idx, v, true));
             var arrow = new TextBlock { Text = "→", Foreground = faint, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var tbE = MiniBox(TimeFmt.Fmt(sg.End), v => EditSeg(idx, v, false));
-            var len = new TextBlock { Text = Loc.F("main.seg.len", sg.Len) + (sg.HasOverride ? "  ✦" : ""), ToolTip = sg.HasOverride ? Loc.T("main.seg.override_tip") : null, Foreground = faint, FontSize = 11, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            var del = new Button { Style = (Style)FindResource("IconButton"), Content = "", FontSize = 10, Width = 24, Height = 24, ToolTip = Loc.T("main.seg.delete") };
+            var len = new TextBlock { Text = Loc.F("main.seg.len", sg.Len) + (sg.HasOverride ? "  ✦" : ""), ToolTip = sg.HasOverride ? Loc.T("main.seg.override_tip") : null, Foreground = faint, FontSize = Fs(11), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            var del = new Button { Style = (Style)FindResource("IconButton"), Content = "", FontSize = Fs(10), Width = Hit(24), Height = Hit(24), ToolTip = Loc.T("main.seg.delete") };
             del.Click += (s, e) => DeleteSegs(new List<int> { idx });
             Grid.SetColumn(tbS, 1); Grid.SetColumn(arrow, 2); Grid.SetColumn(tbE, 3); Grid.SetColumn(len, 4); Grid.SetColumn(del, 5);
             g.Children.Add(num); g.Children.Add(tbS); g.Children.Add(arrow); g.Children.Add(tbE); g.Children.Add(len); g.Children.Add(del);
@@ -1095,9 +1095,9 @@ public partial class MainWindow : Window
             SegList.Children.Add(row);
         }
         if (_segs.Count > max)
-            SegList.Children.Add(new TextBlock { Text = Loc.F("main.seg.more", _segs.Count - max), Foreground = faint, FontSize = 11.5, Margin = new Thickness(4, 2, 0, 0) });
+            SegList.Children.Add(new TextBlock { Text = Loc.F("main.seg.more", _segs.Count - max), Foreground = faint, FontSize = Fs(11.5), Margin = new Thickness(4, 2, 0, 0) });
         if (_segs.Count == 0 && _loaded)
-            SegList.Children.Add(new TextBlock { Text = Loc.T("main.seg.none_left"), Foreground = faint, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
+            SegList.Children.Add(new TextBlock { Text = Loc.T("main.seg.none_left"), Foreground = faint, FontSize = Fs(11.5), TextWrapping = TextWrapping.Wrap });
     }
 
     static T FindParent<T>(DependencyObject d) where T : DependencyObject
@@ -1108,7 +1108,7 @@ public partial class MainWindow : Window
 
     TextBox MiniBox(string text, Action<double> commit)
     {
-        var tb = new TextBox { Text = text, Height = 24, FontSize = 11.5, Padding = new Thickness(4, 0, 4, 0) };
+        var tb = new TextBox { Text = text, Height = Hit(24), FontSize = Fs(11.5), Padding = new Thickness(4, 0, 4, 0) };
         void Do()
         {
             if (TimeFmt.TryParse(tb.Text, out var v)) commit(v);
@@ -1225,11 +1225,15 @@ public partial class MainWindow : Window
     }
 
     /// Yes / no. Esc and "cancel" return false: the "cancel" button must always be the harmless option.
-    async Task<bool> Ask(string title, string text, string ok, string cancel) => await AskChoice(title, text, ok, null, cancel) == 1;
+    async Task<bool> Ask(string title, string text, string ok, string cancel, bool noUndo = false) => await AskChoice(title, text, ok, null, cancel, noUndo) == 1;
 
     /// Three-option question: 1 = ok (Enter), 2 = alt, 0 = cancel (Esc). Button order: cancel · alt · ok.
-    Task<int> AskChoice(string title, string text, string ok, string alt, string cancel)
+    /// noUndo: what the ok button does can't be undone (Mac: red button, Return does nothing)
+    Task<int> AskChoice(string title, string text, string ok, string alt, string cancel, bool noUndo = false)
     {
+#if MAC
+        DialogKind(noUndo);
+#endif
         _dlg?.TrySetResult(0);   // a previous question still open counts as cancelled
         DlgTitle.Text = title; DlgText.Text = text;
         DlgOk.Content = ok;
@@ -1257,6 +1261,9 @@ public partial class MainWindow : Window
     {
         if (DialogOverlay.Visibility == Visibility.Visible)
         {
+#if MAC
+            if (e.Key == Key.Enter && _dlgNoReturn) { e.Handled = true; return; }
+#endif
             if (e.Key == Key.Enter) { CloseDialog(1); e.Handled = true; }
             else if (e.Key == Key.Escape) { CloseDialog(0); e.Handled = true; }
             return;

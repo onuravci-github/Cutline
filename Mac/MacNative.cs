@@ -40,6 +40,52 @@ public static class MacNative
         }
     }
 
+    static readonly bool Mac = OperatingSystem.IsMacOS();
+    static IntPtr Sel(string n) => sel_registerName(n);
+    static IntPtr AppObj => Send(objc_getClass("NSApplication"), Sel("sharedApplication"));
+
+    /// <summary>The time stamp of the event macOS is handing out right now; 0 if there is none.</summary>
+    public static double EventTime()
+    {
+        if (!Mac) return 0;
+        var ev = Send(AppObj, Sel("currentEvent"));
+        return ev == IntPtr.Zero ? 0 : SendDouble(ev, Sel("timestamp"));
+    }
+
+    /// <summary>The system's own "About" window; it takes icon and version from Info.plist.</summary>
+    public static void ShowAbout() { if (Mac) SendObj(AppObj, Sel("orderFrontStandardAboutPanel:"), IntPtr.Zero); }
+
+    // ---------------------------------------------------------------- the window buttons (from Creaps Hub)
+    [StructLayout(LayoutKind.Sequential)] struct NSRect { public double X, Y, W, H; }
+    [DllImport(Objc, EntryPoint = "objc_msgSend")] static extern double SendDouble(IntPtr o, IntPtr s);
+    [DllImport(Objc, EntryPoint = "objc_msgSend")] static extern IntPtr SendObj(IntPtr o, IntPtr s, IntPtr a);
+    [DllImport(Objc, EntryPoint = "objc_msgSend")] static extern IntPtr SendInt(IntPtr o, IntPtr s, nint a);
+    [DllImport(Objc, EntryPoint = "objc_msgSend")] static extern void SendFrame(IntPtr o, IntPtr s, NSRect r);
+    [DllImport(Objc, EntryPoint = "objc_msgSend")] static extern IntPtr SendPoint(IntPtr o, IntPtr s, double x, double y);
+    [DllImport(Objc, EntryPoint = "objc_msgSend")] static extern NSRect RectArm(IntPtr o, IntPtr s);
+    [DllImport(Objc, EntryPoint = "objc_msgSend_stret")] static extern void RectIntel(out NSRect r, IntPtr o, IntPtr s);
+    static NSRect SendRect(IntPtr o, IntPtr s) { if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64) return RectArm(o, s); RectIntel(out var r, o, s); return r; }
+
+    /// <summary>
+    /// Puts the Mac's own window buttons in the middle of a title bar that is higher than the usual one: the system's bar gets that height and the
+    /// buttons their place in it. macOS moves them back when the window changes, so this is called again then.
+    /// </summary>
+    public static void CenterWindowButtons(IntPtr w, double height, double left)
+    {
+        if (!Mac || w == IntPtr.Zero) return;
+        var b = new nint[] { 0, 1, 2 }.Select(i => SendInt(w, Sel("standardWindowButton:"), i)).ToArray();   // close, minimize, zoom
+        if (b.Contains(IntPtr.Zero)) return;
+        var bar = Send(b[0], Sel("superview")); var holder = bar == IntPtr.Zero ? IntPtr.Zero : Send(bar, Sel("superview"));
+        if (holder == IntPtr.Zero) return;
+        var window = SendRect(w, Sel("frame")); var f = SendRect(holder, Sel("frame")); var first = SendRect(b[0], Sel("frame"));
+        double step = SendRect(b[1], Sel("frame")).X - first.X;
+        if (step is < 10 or > 60 || window.H < height) return;   // not the layout this knows
+        if (f.H != height || f.Y != window.H - height) SendFrame(holder, Sel("setFrame:"), new NSRect { X = f.X, Y = window.H - height, W = f.W, H = height });
+        double y = Math.Round((height - first.H) / 2);
+        if (first.Y == y && first.X == left) return;
+        for (int i = 0; i < 3; i++) SendPoint(b[i], Sel("setFrameOrigin:"), left + i * step, y);
+    }
+
     static void Run(string exe, params string[] args)
     {
         try { var p = new ProcessStartInfo(exe) { UseShellExecute = false }; foreach (var a in args) p.ArgumentList.Add(a); Process.Start(p)?.Dispose(); } catch (Exception e) { App.LogError(e); }

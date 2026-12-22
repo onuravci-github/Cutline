@@ -53,7 +53,7 @@ public partial class MainWindow
     /// DD3: quality card: bold name + one short line below; purple fill when selected (MarkCard). Also used by Settings > Export.
     Button QualityCard(string name, string sub, string tip, double h = 50)
     {
-        var t2 = new TextBlock { Text = sub, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 1, 0, 0) };
+        var t2 = new TextBlock { Text = sub, FontSize = Fs(11), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 1, 0, 0) };
         var sp = new StackPanel();
         sp.Children.Add(new TextBlock { Text = name, FontSize = 13.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
         sp.Children.Add(t2);
@@ -332,7 +332,7 @@ public partial class MainWindow
         // DD fix 2: no long grey full path: only the parent folder's name (full path in the tooltip)
         string up = string.IsNullOrEmpty(parent) ? null : Path.GetFileName(parent.TrimEnd('\\', '/'));
         if (string.IsNullOrEmpty(up)) up = parent;
-        if (!string.IsNullOrEmpty(up)) ExDirText.Inlines.Add(new System.Windows.Documents.Run("  ·  " + up) { Foreground = (Brush)FindResource("TextFaint"), FontSize = 11.5 });
+        if (!string.IsNullOrEmpty(up)) ExDirText.Inlines.Add(new System.Windows.Documents.Run("  ·  " + up) { Foreground = (Brush)FindResource("TextFaint"), FontSize = Fs(11.5) });
         ExDirText.ToolTip = _exDir;
     }
 
@@ -394,7 +394,7 @@ public partial class MainWindow
                     Loc.T("export.ask.copy_settings_text"),
                     Loc.T("common.continue"), Loc.T("common.cancel"))) return;
         }
-        if (File.Exists(outPath) && !await Ask(Loc.T("export.ask.exists_title"), Loc.F("export.ask.exists_text", Path.GetFileName(outPath)), Loc.T("export.ask.overwrite"), Loc.T("common.cancel"))) return;
+        if (File.Exists(outPath) && !await Ask(Loc.T("export.ask.exists_title"), Loc.F("export.ask.exists_text", Path.GetFileName(outPath)), Loc.T("export.ask.overwrite"), Loc.T("common.cancel"), true)) return;
         try { Directory.CreateDirectory(Path.GetDirectoryName(outPath)); }
         catch (Exception ex) { await Ask(Loc.T("export.dir_create_failed"), ex.Message, Loc.T("common.ok"), null); return; }
         SaveLastExport(CurrentOpts(), _exDir);

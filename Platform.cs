@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -21,6 +22,13 @@ public static class Platform
         return n;
     }
     public static T Fr<T>(T f) => f;
+    /// Sizes of the interface (never of the project's own texts): on a Mac no text to read is below 12, badges 11, and what is clicked is at least 28
+    public static double Fs(double v) => v < 9.5 ? v : v <= 10 ? 11 : v < 12 ? 12 : v == 12.5 ? 13 : v;
+    public static double Hit(double v) => Math.Max(v, 28);
+    /// (Windows, Mac)
+    public static double Sz(double win, double mac) => mac;
+    /// Pointer over buttons and other controls; the hand is for cards that open something
+    public static Cursor PressCursor => Cursors.Arrow;
     /// Opens a file, folder or address with the user's app
     public static void OpenFileOrUrl(string target) => MacNative.Open(target);
     public static void OpenFolder(string dir) => MacNative.Open(dir);
@@ -32,6 +40,11 @@ public static class Platform
     public static void SetColorEffect(FrameworkElement el, ColorEffect fx) => ColorEffect.Set(el, fx);
 #else
     public static int WheelSteps(int delta) => delta > 0 ? 1 : -1;
+    /// Sizes of the interface that differ on a Mac
+    public static double Fs(double v) => v;
+    public static double Hit(double v) => v;
+    public static double Sz(double win, double mac) => win;
+    public static Cursor PressCursor => Cursors.Hand;
     /// Freezes a brush / pen / geometry and returns it
     public static T Fr<T>(T f) where T : Freezable { f.Freeze(); return f; }
     /// Opens a file, folder or address with the user's app

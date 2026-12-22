@@ -53,9 +53,9 @@ public class ParamRow : Grid
         ColumnDefinitions.Add(new ColumnDefinition());
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        _l = new TextBlock { Text = Label, Style = (Style)Application.Current.FindResource("Label"), ToolTip = Loc.T("insp.param.reset_tip"), Cursor = Cursors.Hand };
+        _l = new TextBlock { Text = Label, Style = (Style)Application.Current.FindResource("Label"), ToolTip = Loc.T("insp.param.reset_tip"), Cursor = PressCursor };
         _l.MouseLeftButtonDown += (s, ev) => { if (ev.ClickCount == 2) Set(Default, true); };
-        _t = new TextBox { Width = 64, Height = 24, FontSize = 12, HorizontalContentAlignment = HorizontalAlignment.Right };
+        _t = new TextBox { Width = 64, Height = Hit(24), FontSize = 12, HorizontalContentAlignment = HorizontalAlignment.Right };
         _t.KeyDown += (s, ev) => { if (ev.Key == Key.Enter) { Commit(); Keyboard.ClearFocus(); } if (ev.Key == Key.Escape) { Set(_v, false); Keyboard.ClearFocus(); } };
         _t.LostKeyboardFocus += (s, ev) => Commit();
         _s = Centered ? new Slider { Minimum = -100, Maximum = 100, Margin = new Thickness(0, 4, 0, 0), SmallChange = 1, LargeChange = 10 }

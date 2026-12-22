@@ -19,7 +19,11 @@ public class Timeline : DrawnElement
     public static double AudH { get; private set; } = 46;
     public static double MusH { get; private set; } = 32;
     /// Track header column on the left (name, eye, speaker, lock); the time axis starts to its right
+#if MAC
+    public const double HeaderW = 122;   // room for buttons that are large enough to hit
+#else
     public const double HeaderW = 74;
+#endif
     /// Left edge of the time axis (second 0, without scrolling)
     public const double Left = HeaderW + Pad;
     /// Layer tracks right below the ruler (above the main video); main track, audio and music below them
@@ -526,7 +530,7 @@ public class Timeline : DrawnElement
 
     double Dip => VisualTreeHelper.GetDpi(this).PixelsPerDip;
     FormattedText Txt(string s, double size, Brush b, bool bold = false) =>
-        new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, bold ? FaceB : Face, size, b, Dip);
+        new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, bold ? FaceB : Face, Fs(size), b, Dip);
 
     /// Output starts of the parts (last element: output duration); source starts in source view
     double[] SegViews()
@@ -1083,7 +1087,17 @@ public class Timeline : DrawnElement
     }
 
     // ---------------------------------------------------------------- track headers (left: name, eye, speaker, lock)
-    const double BtnS = 18;
+#if MAC
+    const double BtnS = 28, RowB = 28;
+    static double IconS(int track) => 14;
+#else
+    const double BtnS = 18, RowB = 15;
+    static double IconS(int track) => track == Tracks.Music ? 10 : 11;
+#endif
+    /// Button on the right of a compact row: n from the right edge (0 = last)
+    static Rect RowBtn(int n, double y, double h) => new(HeaderW - (n + 1) * Sz(16, RowB) - 2, y, RowB, h);
+    /// n-th button of the lower row on a tall track
+    static Rect LowBtn(int n, double y) => new(6 + n * Sz(20, BtnS), y, BtnS, BtnS);
 
     /// Header buttons of this track (screen rectangle, what it does). Layer track: eye, speaker, lock (none if the track is empty); V1: speaker, lock; music: speaker
     List<(Rect r, string what)> HeaderButtons(int track)
@@ -1096,27 +1110,27 @@ public class Timeline : DrawnElement
             double lh = LaneHeight(track);
             if (lh < 46)
             {
-                double y = LaneY(track) + (lh - 15) / 2;
-                l.Add((new Rect(HeaderW - 3 * 16 - 2, y, 15, 15), "hide")); l.Add((new Rect(HeaderW - 2 * 16 - 2, y, 15, 15), "mute")); l.Add((new Rect(HeaderW - 16 - 2, y, 15, 15), "lock"));
+                double bh = Math.Min(RowB, lh - 4), y = LaneY(track) + (lh - bh) / 2;
+                l.Add((RowBtn(2, y, bh), "hide")); l.Add((RowBtn(1, y, bh), "mute")); l.Add((RowBtn(0, y, bh), "lock"));
             }
             else
             {
                 double y = LaneY(track) + lh - BtnS - 5;
-                l.Add((new Rect(6, y, BtnS, BtnS), "hide")); l.Add((new Rect(26, y, BtnS, BtnS), "mute")); l.Add((new Rect(46, y, BtnS, BtnS), "lock"));
+                l.Add((LowBtn(0, y), "hide")); l.Add((LowBtn(1, y), "mute")); l.Add((LowBtn(2, y), "lock"));
             }
         }
         else if (track == Tracks.Main)
         {
             // UX round 2: on a compact V1 the buttons are also on the right of the first row (visible even if the lower part is cut off by scrolling)
-            if (AudY + AudH - VidY < 96) { double y0 = VidY + 5; l.Add((new Rect(HeaderW - 2 * 16 - 2, y0, 15, 15), "mute")); l.Add((new Rect(HeaderW - 16 - 2, y0, 15, 15), "lock")); }
+            if (AudY + AudH - VidY < 96) { double y0 = VidY + Sz(5, 0); l.Add((RowBtn(1, y0, RowB), "mute")); l.Add((RowBtn(0, y0, RowB), "lock")); }
             else
             {
                 double y = Math.Min(VidY + 40, AudY + AudH - BtnS - 4);
-                l.Add((new Rect(6, y, BtnS, BtnS), "mute")); l.Add((new Rect(26, y, BtnS, BtnS), "lock"));
+                l.Add((LowBtn(0, y), "mute")); l.Add((LowBtn(1, y), "lock"));
             }
         }
         else if (track == Tracks.Music && MusicName != null)
-            l.Add((new Rect(HeaderW - 24, MusY + MusH / 2 - 8, 16, 16), "mute"));
+            l.Add((new Rect(HeaderW - Sz(24, 30), MusY + MusH / 2 - Sz(8, Math.Min(RowB, MusH) / 2), Sz(16, RowB), Sz(16, Math.Min(RowB, MusH))), "mute"));
         return l;
     }
 
@@ -1137,7 +1151,7 @@ public class Timeline : DrawnElement
         else if (p.Y >= VidY - 4 && p.Y < AudY + AudH + 2) track = Tracks.Main;
         else if (MusicName != null && p.Y >= MusY - 2 && p.Y < MusY + MusH + 2) track = Tracks.Music;
         if (track == int.MinValue) return (track, null);
-        foreach (var (r, what) in HeaderButtons(track)) { var rr = r; rr.Inflate(2, 2); if (rr.Contains(p)) return (track, what); }
+        foreach (var (r, what) in HeaderButtons(track)) { var rr = r; rr.Inflate(Sz(2, 0), Sz(2, 0)); if (rr.Contains(p)) return (track, what); }
         return (track, null);
     }
 
@@ -1166,10 +1180,10 @@ public class Timeline : DrawnElement
             foreach (var (r, what) in HeaderButtons(track))
             {
                 bool off = what switch { "hide" => s?.Hidden == true, "mute" => track == Tracks.Main ? MainMuted : s?.Muted == true, _ => s?.Locked == true };
-                if (off) dc.DrawRoundedRectangle(LaneBgDrop, null, r, 3, 3);
+                if (off) dc.DrawRoundedRectangle(LaneBgDrop, null, r, Sz(3, 6), Sz(3, 6));
                 string g = what switch { "hide" => "\uE890", "mute" => off ? "\uE74F" : "\uE767", _ => off ? "\uE72E" : "\uE785" };
-                Icon(r, g, off, track == Tracks.Music ? 10 : 11);
-                if (what == "hide" && off) dc.DrawLine(StrikePen, new Point(r.Left + 3, r.Bottom - 3), new Point(r.Right - 3, r.Top + 3));   // hidden: struck-through eye
+                Icon(r, g, off, IconS(track));
+                if (what == "hide" && off) { double k = Sz(3, 8), c = r.Y + r.Height / 2, v = r.Width / 2 - k; dc.DrawLine(StrikePen, new Point(r.Left + k, c + v), new Point(r.Right - k, c - v)); }   // hidden: struck-through eye
             }
         }
         for (int l = 0; l < LayLanes; l++)
@@ -1199,7 +1213,7 @@ public class Timeline : DrawnElement
         }
         if (MusicName != null)
         {
-            dc.DrawText(Txt("♪ " + Loc.T("tl.track.music"), 9.5, MusicText), new Point(8, MusY + MusH / 2 - 7));
+            dc.DrawText(Txt("♪ " + Loc.T("tl.track.music"), 9.5, MusicText), new Point(8, MusY + MusH / 2 - Sz(7, 8)));
             Buttons(Tracks.Music);
         }
         if (HasSubs) dc.DrawText(Txt(Loc.T("tl.subtitles"), 9.5, TickText), new Point(8, SubY + 1));
@@ -1678,14 +1692,14 @@ public class Timeline : DrawnElement
                     if (p.X < HeaderW && !InRuler(p))
                     {
                         var (tr, what) = HeaderHit(p);
-                        Cursor = what != null ? Cursors.Hand : Cursors.Arrow;
+                        Cursor = what != null ? PressCursor : Cursors.Arrow;
                         SetTip(what != null ? HeaderTip(tr, what, TrackStateOf?.Invoke(tr), MainMuted) : null);
                         if (_transHover >= 0) { _transHover = -1; Refresh(); }
                         break;
                     }
                     int th = TransHit(p);
                     if (th != _transHover) { _transHover = th; Refresh(); }
-                    if (th >= 0) { Cursor = Cursors.Hand; SetTip(TransMarks[th].kind == "none" ? Loc.T("tl.trans_add") : Loc.F("tl.trans_change", VideoEditor.Transitions.Get(TransMarks[th].kind).Name)); break; }
+                    if (th >= 0) { Cursor = PressCursor; SetTip(TransMarks[th].kind == "none" ? Loc.T("tl.trans_add") : Loc.F("tl.trans_change", VideoEditor.Transitions.Get(TransMarks[th].kind).Name)); break; }
                     // the edge cursor only where pressing would trim (not on an empty layer track, nle-19)
                     double edgeTop = LayLanes > 0 ? LayTop + LanesH : ViewTop + RulerH;
                     bool edge = !InRuler(p) && p.Y >= edgeTop && p.Y < AudY + AudH && !MainLocked && EdgeHit(p.X).idx >= 0;
@@ -1718,7 +1732,7 @@ public class Timeline : DrawnElement
                                                            : Loc.T("tl.music_tip")) : null);
                     bool flag = InRuler(p) && ((In.HasValue && Math.Abs(p.X - X(In.Value)) < 8) || (Out.HasValue && Math.Abs(p.X - X(Out.Value)) < 8));
                     bool body = !edge && p.Y >= VidY && p.Y < AudY + AudH && ClipBounds?.Count > 0 && !MainLocked && SegOps.IndexAt(Segs, T(p.X)) >= 0;
-                    Cursor = edge || flag || MusicEdge(p) != 0 ? Cursors.SizeWE : OnMusic(p) ? Cursors.SizeAll : body ? Cursors.Hand : (InRuler(p) ? Cursors.Hand : Cursors.Arrow);
+                    Cursor = edge || flag || MusicEdge(p) != 0 ? Cursors.SizeWE : OnMusic(p) ? Cursors.SizeAll : body ? PressCursor : (InRuler(p) ? PressCursor : Cursors.Arrow);
                     break;
                 }
             case Drag.Scrub:

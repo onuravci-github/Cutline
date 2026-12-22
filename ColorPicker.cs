@@ -42,7 +42,7 @@ public class ColorPickerPopup
         var rainbow = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
         for (int i = 0; i <= 6; i++) rainbow.GradientStops.Add(new GradientStop(FromHsv(i * 60 % 360, 1, 1), i / 6.0));
         _hueMark = new Border { Width = 6, Height = HH + 4, CornerRadius = new CornerRadius(3), BorderBrush = Brushes.White, BorderThickness = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, -2, 0, -2), IsHitTestVisible = false };
-        _hue = new Grid { Width = SW, Height = HH, Cursor = Cursors.Hand, Margin = new Thickness(0, 12, 0, 0), Children = { new Border { CornerRadius = new CornerRadius(7), Background = rainbow.AsBrush() }, _hueMark } };
+        _hue = new Grid { Width = SW, Height = HH, Cursor = PressCursor, Margin = new Thickness(0, 12, 0, 0), Children = { new Border { CornerRadius = new CornerRadius(7), Background = rainbow.AsBrush() }, _hueMark } };
         _hue.MouseLeftButtonDown += (s, e) => { _hue.CaptureMouse(); HueAt(e.GetPosition(_hue)); };
         _hue.MouseMove += (s, e) => { if (_hue.IsMouseCaptured) HueAt(e.GetPosition(_hue)); };
         _hue.MouseLeftButtonUp += (s, e) => _hue.ReleaseMouseCapture();

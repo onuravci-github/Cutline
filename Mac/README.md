@@ -21,4 +21,7 @@ In the shared code "Control" means ⌘. Avalonia's `Rect`, `Point` and `Matrix` 
 `Cutline --cli …` is `cutline-cli`.
 
 **Tests** (`-p:SelfTest=true`, never in a release): `Cutline --selftest`; `Cutline <project> --mactest=<folder> --mactest-part=input|screens` (no window appears);
-`tools/test-cli.sh`. With the local `Tests\` folder also the Windows app's `--ui-shot` / `--ui-test`.
+`tools/test-cli.sh`; `tools/limit.sh <seconds> <log file> <command>` ends a test that hangs and shows what it was doing. With the local `Tests\` folder also the Windows app's `--ui-shot` / `--ui-test`.
+
+**Looks** (`_Brand/MAC-UI.md`): sizes that differ from Windows are in `App.axaml`, in `xaml2axaml.py` and, for the shared code, in `Fs` / `Hit` / `Sz` (`..\Platform.cs`); on
+Windows these return the old value. Never use them for texts of a project. A shortcut with ⌘ is a `Gesture` of its menu entry; `MacMenu.FirstTime` makes each press count once.

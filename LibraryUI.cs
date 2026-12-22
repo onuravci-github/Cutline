@@ -53,7 +53,7 @@ public partial class MainWindow
             string k = key;
             var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
             sp.Children.Add(new TextBlock { Text = icon, FontFamily = (FontFamily)FindResource("Icons"), FontSize = 15, HorizontalAlignment = HorizontalAlignment.Center });
-            sp.Children.Add(new TextBlock { Text = name, FontSize = 10, Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center });
+            sp.Children.Add(new TextBlock { Text = name, FontSize = Sz(10, 12), Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center });
             var rb = new RadioButton { GroupName = "lib", Style = (Style)FindResource("LibTab"), Content = sp, ToolTip = tip, IsChecked = k == _libTab };
             rb.Checked += (s, e) => { ShowLibraryPage(k); if (_libCollapsed && !_libSync) LibTabClicked(k); };
             // clicking the open tab again collapses / expands the page (the icon strip stays, like CapCut)
@@ -108,7 +108,7 @@ public partial class MainWindow
     TextBlock LibHint(string t, double top = 0) => InfoLine(t, 11.5, new Thickness(0, top, 0, 10));
 
     /// Width of the library's tab strip; when the library is collapsed only this strip remains (UX round 1)
-    const double LibStripW = 72;
+    static readonly double LibStripW = Sz(72, 86);
     DockPanel _libArea;
     /// Page collapsed (only the icon strip is visible)
     bool _libCollapsed;
@@ -184,7 +184,7 @@ public partial class MainWindow
         _audioMusic.Children.Clear();
         var mus = new StackPanel();
         mus.Children.Add(new TextBlock { Text = Loc.T("lib.music_in_project"), Style = (Style)FindResource("SectionTitle"), Margin = new Thickness(0, 0, 0, 6) });
-        if (_mp3Path == null) mus.Children.Add(new TextBlock { Text = Loc.T("lib.no_music"), Foreground = (Brush)FindResource("TextDim"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
+        if (_mp3Path == null) mus.Children.Add(new TextBlock { Text = Loc.T("lib.no_music"), Foreground = (Brush)FindResource("TextDim"), FontSize = Fs(11.5), TextWrapping = TextWrapping.Wrap });
         else
         {
             var g = new Grid();
@@ -214,7 +214,7 @@ public partial class MainWindow
             g.Children.Add(new TextBlock { Text = "\uEC4F", FontFamily = (FontFamily)FindResource("Icons"), Foreground = (Brush)FindResource("Music"), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center });
             var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
             names.Children.Add(new TextBlock { Text = Path.GetFileName(item.Path), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = string.Equals(item.Path, _mp3Path, StringComparison.OrdinalIgnoreCase) ? (Brush)FindResource("Music") : (Brush)FindResource("Text") });
-            names.Children.Add(new TextBlock { Text = item.Dur > 0 ? TimeFmt.Fmt(item.Dur) : "…", FontSize = 10.5, Foreground = (Brush)FindResource("TextFaint") });
+            names.Children.Add(new TextBlock { Text = item.Dur > 0 ? TimeFmt.Fmt(item.Dur) : "…", FontSize = Fs(10.5), Foreground = (Brush)FindResource("TextFaint") });
             Grid.SetColumn(names, 1); g.Children.Add(names);
             var plus = SmallIcon("\uE710", Loc.T("lib.add_music_tip"), () => MediaPlus(item), 28);
             Grid.SetColumn(plus, 2); g.Children.Add(plus);
@@ -306,10 +306,10 @@ public partial class MainWindow
     Border LibLayerTile(string key, OverlayLayer sample, string name, double h)
     {
         var vb = new Viewbox { Child = OverlayRenderer.Build(sample), Margin = new Thickness(8, 6, 8, 18), Stretch = Stretch.Uniform };
-        var lbl = new TextBlock { Text = (StyleStore.Has(sample) ? "✦ " : "") + name, FontSize = 10.5, Foreground = (Brush)FindResource("TextDim"), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(7, 0, 6, 4), TextTrimming = TextTrimming.CharacterEllipsis };
+        var lbl = new TextBlock { Text = (StyleStore.Has(sample) ? "✦ " : "") + name, FontSize = Fs(10.5), Foreground = (Brush)FindResource("TextDim"), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(7, 0, 6, 4), TextTrimming = TextTrimming.CharacterEllipsis };
         var plus = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Color.FromArgb(0xC8, 0x0D, 0x0E, 0x11)), HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 4, 4, 0), VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed,
-            Child = new TextBlock { Text = "\uE710", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 9.5, Foreground = (Brush)FindResource("Bg0"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            Child = new TextBlock { Text = "\uE710", FontFamily = (FontFamily)FindResource("Icons"), FontSize = Fs(9.5), Foreground = (Brush)FindResource("Bg0"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
         plus.Background = Brushes.White;   // UX round 1: + shows on hover (so the name isn't clipped), not purple
         var bgB = new LinearGradientBrush(Color.FromRgb(0x3A, 0x42, 0x56), Color.FromRgb(0x1C, 0x20, 0x2B), 60);
         var b = new Border
@@ -401,8 +401,8 @@ public partial class MainWindow
         {
             var c = _clips[ci];
             var info = new StackPanel();
-            info.Children.Add(new TextBlock { Text = Loc.F("lib.trans_between", ci, ci + 1), FontWeight = FontWeights.SemiBold, FontSize = 12.5 });
-            info.Children.Add(new TextBlock { Text = VideoEditor.Transitions.IsNone(c.TransKind) ? Loc.F("lib.trans_current", VideoEditor.Transitions.Get(c.TransKind).Name) : Loc.F("lib.trans_current_dur", VideoEditor.Transitions.Get(c.TransKind).Name, c.TransDur), Foreground = (Brush)FindResource("TextDim"), FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+            info.Children.Add(new TextBlock { Text = Loc.F("lib.trans_between", ci, ci + 1), FontWeight = FontWeights.SemiBold, FontSize = Fs(12.5) });
+            info.Children.Add(new TextBlock { Text = VideoEditor.Transitions.IsNone(c.TransKind) ? Loc.F("lib.trans_current", VideoEditor.Transitions.Get(c.TransKind).Name) : Loc.F("lib.trans_current_dur", VideoEditor.Transitions.Get(c.TransKind).Name, c.TransDur), Foreground = (Brush)FindResource("TextDim"), FontSize = Fs(11.5), Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
             info.Children.Add(InfoLine(_selKind == SelKind.Seg && _sel >= 0 ? Loc.T("lib.boundary_seg") : ci == _transPin ? Loc.T("lib.boundary_pinned") : Loc.T("lib.boundary_nearest"), 11, new Thickness(0, 4, 0, 0),
                 Loc.T("lib.boundary_tip")));
             _transPage.Children.Add(LibCard(info));
@@ -417,7 +417,7 @@ public partial class MainWindow
         foreach (var d in durs)
         {
             double dv = d;
-            var chip = new RadioButton { GroupName = "libtdur", Content = Loc.F("lib.sec", d.ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture)), Style = (Style)FindResource("Chip"), Height = 26, FontSize = 11.5, Padding = new Thickness(8, 0, 8, 0), Margin = new Thickness(0, 0, 4, 4),
+            var chip = new RadioButton { GroupName = "libtdur", Content = Loc.F("lib.sec", d.ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture)), Style = (Style)FindResource("Chip"), Height = Hit(26), FontSize = Fs(11.5), Padding = new Thickness(8, 0, 8, 0), Margin = new Thickness(0, 0, 4, 4),
                 IsChecked = Math.Abs(_libTransDur - d) < 0.01 };
             chip.Checked += (s, e) =>
             {
@@ -442,7 +442,7 @@ public partial class MainWindow
                     : new Grid { Children = { new TextBlock { Text = "\uE8AB", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 16, Foreground = (Brush)FindResource("Bg4"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, img } } };
             var sp = new StackPanel();
             sp.Children.Add(ph);
-            sp.Children.Add(new TextBlock { Text = kind.Name, FontSize = 10.5, Margin = new Thickness(2, 5, 2, 0), TextWrapping = TextWrapping.Wrap, Height = 28, Foreground = (Brush)FindResource("TextDim") });
+            sp.Children.Add(new TextBlock { Text = kind.Name, FontSize = Fs(10.5), Margin = new Thickness(2, 5, 2, 0), TextWrapping = TextWrapping.Wrap, Height = Sz(28, 34), Foreground = (Brush)FindResource("TextDim") });
             bool on = kind.Key == cur;
             var tile = new Border { Child = sp, Padding = new Thickness(4), Margin = new Thickness(3), CornerRadius = new CornerRadius(9), Cursor = Cursors.Hand, BorderThickness = new Thickness(1.5),
                 BorderBrush = on ? (Brush)FindResource("Accent") : Brushes.Transparent, Background = on ? (Brush)FindResource("Bg3") : Brushes.Transparent,
@@ -542,7 +542,7 @@ public partial class MainWindow
         var sp = new StackPanel();
         sp.Children.Add(new TextBlock { Text = Loc.T("lib.autosubs.title"), Style = (Style)FindResource("SectionTitle"), Margin = new Thickness(0, 0, 0, 4) });
         sp.Children.Add(AiService.Available ? InfoLine(Loc.T("lib.autosubs.info"), 11.5, new Thickness(0, 0, 0, 10), Loc.T("lib.autosubs.info_tip"))
-            : new TextBlock { Text = Loc.T("lib.ai_optional_short"), ToolTip = Loc.T("ai.optional_missing"), Foreground = (Brush)FindResource("TextDim"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+            : new TextBlock { Text = Loc.T("lib.ai_optional_short"), ToolTip = Loc.T("ai.optional_missing"), Foreground = (Brush)FindResource("TextDim"), FontSize = Fs(11.5), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
         var b1 = IconTextBtn("\uED1E", Loc.T("lib.autosubs.sentences"), () => _ = AutoSubs(false), new Thickness(0, 0, 0, 6)); b1.ToolTip = Loc.T("lib.autosubs.sentences_tip"); b1.Height = 32;
         var b2 = IconTextBtn("\uE8D2", Loc.T("lib.autosubs.short"), () => _ = AutoSubs(true), new Thickness(0)); b2.ToolTip = Loc.T("lib.autosubs.short_tip"); b2.Height = 32;
         b1.IsEnabled = b2.IsEnabled = AiService.Available;
