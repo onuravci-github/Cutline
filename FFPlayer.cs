@@ -60,6 +60,9 @@ public sealed class FFPlayer
     float GainAtFile(double tf) { var m = GainMap; return m == null ? 1f : m.At(GainOffset + tf * GainScale); }
     /// The clock is running (playing and first frame/audio ready). Repositioning before it starts increases the latency (tracks-7).
     public bool ClockRunning => _playing && _clockStarted;
+    /// For the tests: time of the picture on the screen (-1: none from the running stream), position of the sound (-1: none)
+    internal double ShownTime => _shownT;
+    internal double SoundTime => _ao == null ? -1 : _startT + _ao.PlayedSeconds * _speed;
     /// Last measured start latency (s; from Play/seek to the first frame). When syncing, the target is moved this far ahead.
     public double StartLatency { get; private set; } = 0.15;
 
@@ -196,7 +199,12 @@ public sealed class FFPlayer
         _pos = pictures ? _shownT : now;
         _playing = false;
         if (_clockStarted) { _ao?.PauseOut(); _sw.Stop(); _aFrom = _ao?.PlayedSeconds ?? 0; }   // the stream stays alive → instant resume
-        else StopStreams();
+        else
+        {
+            // paused right after a jump (cut, next clip, loop) before its first picture came: the old one would stay beside the new position
+            StopStreams();
+            _seekId++; RequestFrame(_pos); SchedulePreroll();
+        }
     }
 
     void Seek(double t)

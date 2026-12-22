@@ -62,6 +62,18 @@ jobs:
         run: |
           for l in en tr; do CREAPS_LANG=$l CREAPS_DATA_DIR=$RUNNER_TEMP/s-$l $LIMIT 240 "$LOGS/screens-$l.txt" ./test-app/Cutline "$RUNNER_TEMP/clips/test.cutline" --mactest=$RUNNER_TEMP/shots/$l --mactest-part=screens || bad=1; done
           exit ${bad:-0}
+      # each kind of test with one failure made on purpose: if a step would stay green then, this one turns red
+      - name: A failed check fails its step
+        if: always()
+        timeout-minutes: 4
+        run: |
+          export CUTLINE_TEST_FAIL=1 CREAPS_DATA_DIR=$RUNNER_TEMP/fail; bad=0; log="$RUNNER_TEMP/fail.txt"
+          red() { "$@" > "$RUNNER_TEMP/out.txt" 2>&1; c=$?; if [ $c = 1 ]; then echo "ok    ends with 1: $*"; else echo "FAIL  ends with $c instead of 1: $*"; cat "$RUNNER_TEMP/out.txt"; bad=1; fi; }
+          set +e
+          red $LIMIT 60 "$log" ./test-app/Cutline --selftest
+          red $LIMIT 60 "$log" bash Mac/tools/test-cli.sh "$PWD/test-app/Cutline --cli" "$RUNNER_TEMP/clips" "$PWD/test-app/ffmpeg/ffprobe" "$RUNNER_TEMP/fail-cli.txt"
+          for part in input screens; do red $LIMIT 60 "$log" ./test-app/Cutline "$RUNNER_TEMP/clips/test.cutline" --mactest=$RUNNER_TEMP/fail-$part --mactest-part=$part; done
+          exit $bad
       - name: Error logs and crash reports
         if: always()
         timeout-minutes: 1

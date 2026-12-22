@@ -9,6 +9,7 @@ L() { local s=$1; shift; bash "$here/limit.sh" $s "$log" $cli "$@" --quiet || { 
 C() { L 60 "$@"; }      # changes to the project: about 1 s each
 X() { L 240 "$@"; }     # exports: 15 to 30 s on GitHub's Mac
 P=test.cutline
+if [ "${CUTLINE_TEST_FAIL:-}" = 1 ]; then C cut-range missing.cutline 2 3; exit $bad; fi   # to see that the step turns red
 C new $P a.mp4 tall.mp4 b.mp4 --mp3 song.mp3 --force
 C set-trans $P 1 fade 0.6
 C cut-range $P 2 3

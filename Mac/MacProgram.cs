@@ -26,6 +26,9 @@ static class MacProgram
         // language before anything else: names in the tables are filled in the chosen language on first use
         Loc.Init(AppSettings.Cur.Language);
         bool shots = App.ShotDir != null;
+#if SELF_TESTS
+        if (App.MacTest != null) { Hidden(false).StartWithClassicDesktopLifetime(args); return MacTests.Result; }   // the lifetime's own number is always 0
+#endif
         return (shots ? Hidden(false) : Build().UsePlatformDetect()).StartWithClassicDesktopLifetime(args);
     }
 

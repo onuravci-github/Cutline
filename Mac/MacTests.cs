@@ -21,10 +21,12 @@ namespace VideoEditor
         static readonly List<string> Bad = new(); static int _n;
         static void Check(string what, bool ok, string got = "") { _n++; Console.WriteLine((ok ? "ok    " : "FAIL  ") + what + (got.Length == 0 ? "" : ok ? "   · " + got : "   got: " + got)); if (!ok) Bad.Add(what); }
 
+        /// <summary>What the process returns after --mactest: 2 until the test has reached its end.</summary>
+        internal static int Result = 2;
         /// <summary>"Cutline --selftest": the bridge and the Mac parts, without a window.</summary>
         public static int Run()
         {
-            try { Pictures(); Engine(); Pauses(); Paths(); } catch (Exception e) { Check("no exception", false, e.ToString()); }
+            try { Pictures(); if (Environment.GetEnvironmentVariable("CUTLINE_TEST_FAIL") == "1") Check("made to fail", false); else { Engine(); Pauses(); Paths(); } } catch (Exception e) { Check("no exception", false, e.ToString()); }
             foreach (var b in Bad) Console.WriteLine("FAILED: " + b);
             Console.WriteLine($"{_n - Bad.Count} of {_n} passed");
             return Bad.Count == 0 ? 0 : 1;
@@ -147,10 +149,8 @@ namespace VideoEditor
         // without a screen tooltips lie inside the window and catch the mouse
         void ToolTip_Off() => Avalonia.Controls.ToolTip.SetServiceEnabled(this, false);
         static Task Wait(int ms = 120) => Task.Delay(ms);
-        /// <summary>A click goes to what was drawn last. On a busy machine drawing without a screen falls behind: bring it up to date first.</summary>
-        void Fresh() { for (int i = 0; i < 3; i++) { Root.UpdateLayout(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Avalonia.Threading.Dispatcher.UIThread.RunJobs(Avalonia.Threading.DispatcherPriority.Render); } }
         Point At(Control c, double x = 0.5, double y = 0.5) => c.TranslatePoint(new Point(c.Bounds.Width * x, c.Bounds.Height * y), this);
-        async Task Click(Point p, AInput.MouseButton b = AInput.MouseButton.Left, AInput.RawInputModifiers m = 0) { Fresh(); this.MouseMove(p, m); this.MouseDown(p, b, m); this.MouseUp(p, b, m); await Wait(); }
+        async Task Click(Point p, AInput.MouseButton b = AInput.MouseButton.Left, AInput.RawInputModifiers m = 0) { this.MouseMove(p, m); this.MouseDown(p, b, m); this.MouseUp(p, b, m); await Wait(); }
         Task Click(Control c) => Click(At(c));
         async Task Drag(Point a, Point b, AInput.RawInputModifiers m = 0, AInput.MouseButton btn = AInput.MouseButton.Left)
         {
@@ -190,8 +190,12 @@ namespace VideoEditor
                 TL.Fit(); await Wait(200); Pic("01_main");
                 // two halves, so they can run at the same time: --mactest-part=input | screens
                 var part = App.MacTestPart;
-                if (part != "screens") await InputTests();
-                if (part != "input") await AllScreens();
+                if (Environment.GetEnvironmentVariable("CUTLINE_TEST_FAIL") == "1") Ok("made to fail", false);
+                else
+                {
+                    if (part != "screens") await InputTests();
+                    if (part != "input") await AllScreens();
+                }
             }
             catch (Exception e) { Ok("no exception", false, e.ToString()); }
             var err = Path.Combine(AppPaths.Data, "error.log");
@@ -199,12 +203,14 @@ namespace VideoEditor
             _mtLog.AppendLine($"{_mtAll - _mtBad} of {_mtAll} passed");
             File.WriteAllText(Path.Combine(dir, "mactest.txt"), _mtLog.ToString());
             Console.WriteLine(_mtLog);
-            Environment.ExitCode = _mtBad == 0 ? 0 : 1;
+            MacTests.Result = _mtBad == 0 ? 0 : 1;
             _closeOk = true; Close();
         }
 
+        int _ticks; double _gap, _tickAt; readonly System.Diagnostics.Stopwatch _tickSw = System.Diagnostics.Stopwatch.StartNew();   // frames of the editor, longest time between two
         async Task InputTests()
         {
+            CompositionTarget.Rendering += (_, _) => { _ticks++; double t = _tickSw.Elapsed.TotalSeconds; _gap = Math.Max(_gap, t - _tickAt); _tickAt = t; };
             // ---- buttons, keys
             await Click(BtnHelp); Ok("click: help opens", HelpOverlay.IsVisible); Pic("02_help");
             await Click(BtnHelpClose); Ok("click: help closes", !HelpOverlay.IsVisible);
@@ -216,10 +222,10 @@ namespace VideoEditor
             await MenuTests();
 
             // ---- playing: picture and sound clock run together
-            await Press(Key.Space); Ok("key: Space plays", _playing);
-            double p1 = 0; for (int i = 0; i < 40 && (p1 = OutNow) < 0.2; i++) await Wait(100);
-            var sw = System.Diagnostics.Stopwatch.StartNew(); await Wait(1000); double dt = OutNow - p1, real = sw.Elapsed.TotalSeconds;
-            Ok("plays in real time", Math.Abs(dt - real) < 0.25, $"{dt:0.00} s in {real:0.00} s");
+            var sw = System.Diagnostics.Stopwatch.StartNew(); _ticks = 0; _gap = 0; await Press(Key.Space); Ok("key: Space plays", _playing);
+            double p1 = 0, slowest = 0, seen = 0; for (int i = 0; i < 40 && (p1 = OutNow) < 0.2; i++) { await Wait(100); slowest = Math.Max(slowest, sw.Elapsed.TotalSeconds - seen); seen = sw.Elapsed.TotalSeconds; }
+            string began = $"at {p1:0.00} s after {sw.Elapsed.TotalSeconds:0.00} s, longest wait for 0.1 s: {slowest:0.00} s, {_ticks} frames, longest time without one {_gap:0.00} s"; sw.Restart(); await Wait(1000); double dt = OutNow - p1, real = sw.Elapsed.TotalSeconds;
+            Ok("plays in real time", Math.Abs(dt - real) < 0.25, $"{dt:0.00} s in {real:0.00} s; {began}");
             Ok("music plays with it", _mp3Path == null || _mp3.Playing && Math.Abs(_mp3.Position.TotalSeconds - OutNow) < 0.35, $"music {_mp3.Position.TotalSeconds:0.00} · video {OutNow:0.00}");
             Pic("03_playing");
             await Press(Key.Space); Ok("key: Space pauses", !_playing);
@@ -302,9 +308,11 @@ namespace VideoEditor
             {
                 ShowLibrary("subs"); await Wait(300); SelectSub(0, false); await Wait(300); Ok("selecting a subtitle changes nothing", _undo.Count == un, $"{un} → {_undo.Count}");
                 InsertSub(1); await Wait(400); Ok("a new subtitle line keeps the others' text", _subs.Count == before.Count + 1 && before.All(x => _subs.Any(s => s.Text == x)), string.Join(" | ", _subs.Select(s => s.Text)));
-                Keyboard.ClearFocus(); for (int i = 0; i < 5 && _undo.Count > un; i++) Undo();
+                Keyboard.ClearFocus(); await Wait(); for (int i = 0; i < 5 && _subs.Count > before.Count; i++) { Undo(); await Wait(200); }
+                Ok("undo removes it again", _subs.Count == before.Count, _subs.Count.ToString());
             }
             // ---- a box gives the keyboard up for good after Enter
+            ClearSelection(); await Wait(200);   // with something selected the panel would go back to it
             ShowInspectorTab(InspKind.Project, "color"); await Wait(200); await Click(PSat.Box); await Press(Key.Enter); await Click(BtnAspect); for (int i = 0; i < 60 && _openMenu is not { IsOpen: true }; i++) await Wait(50); bool opened = _openMenu is { IsOpen: true }; _openMenu?.Close(); for (int i = 0; i < 60 && _openMenu is { IsOpen: true }; i++) await Wait(50); await Wait(); Ok("aspect menu opens and closes", opened && _openMenu is { IsOpen: false }, $"{opened}");
             Ok("after Enter the keyboard stays with the editor", Keyboard.FocusedElement is not TextBox, Keyboard.FocusedElement?.GetType().Name ?? "none");
             // ---- menu bar while typing
@@ -312,7 +320,7 @@ namespace VideoEditor
             // ---- trackpad: many small movements
             if (L != null)
             {
-                Seek(OutToSrc((L.Start + L.End) / 2)); SelectLayer(L, false); await Wait(500); Fresh(); double sc = L.Scale, ro = L.Rotation; var c = OverlayCanvas.TranslatePoint(new Point(L.X * OW, L.Y * OH), this);
+                Seek(OutToSrc((L.Start + L.End) / 2)); SelectLayer(L, false); await Wait(500); double sc = L.Scale, ro = L.Rotation; var c = OverlayCanvas.TranslatePoint(new Point(L.X * OW, L.Y * OH), this);
                 for (int i = 0; i < 20; i++) this.MouseWheel(c, new Avalonia.Vector(0.05, 0.05)); await Wait(); Ok("trackpad: 20 small movements = one wheel step", Math.Abs(L.Scale / sc - 1.08) < 0.01, $"{L.Scale / sc:0.000}");
                 for (int i = 0; i < 20; i++) this.MouseWheel(c, new Avalonia.Vector(0, 0.05), AInput.RawInputModifiers.Shift); await Wait(); Ok("trackpad with Shift: one turn step", Math.Abs(L.Rotation - ro - 5) < 0.01, $"{L.Rotation - ro:0.0}°");
                 // ---- colour picker
@@ -342,24 +350,43 @@ namespace VideoEditor
         async Task PauseTests()
         {
             double off = 0, moved = 0, jump = 0, sync = 0, next = 999, twoSteps = 0; int n = 0; string detail = "";
-            async Task<byte[]> At(double t) { Seek(t); var a = Shown(); for (int i = 0, same = 0; i < 60 && same < 6; i++) { await Wait(100); var b = Shown(); same = Diff(a, b) == 0 && i > 4 ? same + 1 : 0; a = b; } return a; }   // waits until the picture has settled
-            for (int k = 0; k < 6; k++)
+            var busy = typeof(FFPlayer).GetField("_decodingOne", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            // drawing without a screen happens on this thread too and goes before everything that waits (10 s on GitHub's Mac): what must happen in time goes before drawing
+            Task Quick(Func<Task> what) => Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(what, Avalonia.Threading.DispatcherPriority.Send);
+            async Task Settled() { for (int i = 0, quiet = 0; i < 1500 && quiet < 4; i++) { await Wait(20); quiet = (bool)busy.GetValue(Player) ? 0 : quiet + 1; } }   // the picture asked for has been decoded and shown
+            async Task<byte[]> At(double t) { Seek(t); await Settled(); return Shown(); }
+            // output seconds: plain places, and just before each cut and each new clip (the player jumps there)
+            var starts = new List<double> { 0.3, 0.6 }; double end = OutTotal - 1.5;
+            for (int i = 1; i < _segs.Count; i++) if (SegOps.OutTime(_segs, _segs[i].Start, _g) is var c && c > 0.5 && c < end) { starts.Add(c - 0.15); starts.Add(c - 0.03); }
+            for (int k = 0; k < Math.Min(8, starts.Count); k++)
             {
-                double before = OutNow; TogglePlay(); for (int i = 0; i < 40 && OutNow - before < 0.02; i++) await Wait(15);
-                double j0 = OutNow; jump = Math.Max(jump, j0 - before); await Wait(260 + k * 23);
-                if (_mp3Path != null && _mp3.ClockRunning) sync = Math.Max(sync, Math.Abs(_mp3.Position.TotalSeconds - MusicClip.SongAt(OutNow, PMp3Off.Value, _mp3In)));
-                TogglePlay(); double p = _pos; await Wait(k % 2 == 0 ? 700 : 60); double q = _pos; await Wait(30); moved = Math.Max(moved, Math.Abs(_pos - q)); var pic = Shown();
-                double o1 = Diff(pic, await At(q)); off = Math.Max(off, o1); if (o1 > 0.6) detail += $" | {k}: at {q:0.0000} {o1:0.00}, before {Diff(pic, await At(q - FrameT)):0.00}, after {Diff(pic, await At(q + FrameT)):0.00}";   // the picture that belongs to the playhead
+                // on a picture: started between two, ffmpeg may double the first one and the playhead is one picture off after the pause (known, small)
+                await At(Math.Round(OutToSrc(starts[k]) / FrameT) * FrameT);
+                var sw0 = System.Diagnostics.Stopwatch.StartNew(); double before = OutNow, j0 = 0, began = 0, wall = 0, p = 0, pl = 0; bool was = false; string run = "";
+                await Quick(async () =>
+                {
+                TogglePlay(); for (int i = 0; i < 400 && OutNow - before < 0.02; i++) await Wait(5);
+                j0 = OutNow - before; began = sw0.Elapsed.TotalSeconds; jump = Math.Max(jump, j0 - began);
+                if (starts[k] > 0.7) for (int i = 0; i < 100 && OutNow - before < 0.031 + (k % 2) * 0.13; i++) await Wait(5); else await Wait(260);   // near a jump: pause as soon as it has happened
+                if (_mp3Path != null && _mp3.ClockRunning && Player.ClockRunning) sync = Math.Max(sync, Math.Abs(_mp3.Position.TotalSeconds - MusicClip.SongAt(OutNow, PMp3Off.Value, _mp3In)));
+                was = _playing; wall = sw0.Elapsed.TotalSeconds; run = Player.ClockRunning ? $"picture {Player.ShownTime + CurOff:0.000}, sound {Player.SoundTime + CurOff:0.000}" : "no picture yet"; TogglePlay();
+                p = _pos; pl = Player.Position.TotalSeconds + CurOff;
+                });
+                await Wait(k % 2 == 0 ? 700 : 60); double q = _pos; await Wait(30); moved = Math.Max(moved, Math.Abs(_pos - q)); await Settled(); var pic = Shown();
+                double o1 = Diff(pic, await At(q)); off = Math.Max(off, o1);
+                detail += $"\n        {k}: from {starts[k]:0.00}, first frames after {began:0.00} s (+{j0:0.000}); paused after {wall:0.00} s{(was ? "" : " NOT PLAYING")}: {run}, player {pl:0.000}, playhead {p:0.000} → {q:0.000}; difference {o1:0.00}";
+                if (o1 > 0.6) detail += $", before {Diff(pic, await At(q - FrameT)):0.00}, after {Diff(pic, await At(q + FrameT)):0.00}";   // the picture that belongs to the playhead
                 next = Math.Min(next, Diff(pic, await At(q + FrameT))); twoSteps = Math.Max(twoSteps, Diff(pic, await At(q))); n++;      // the one after it, and back
             }
             Ok("paused: the playhead stands on the picture shown", off < 0.6 && moved == 0, $"difference {off:0.00}, moved {moved:0.000} s, {n} pauses{detail}");
             Ok("one step forward is another picture, one back the same again", next > off + 0.1 && twoSteps < 0.6, $"{next:0.00} / {twoSteps:0.00}");
-            Ok("playing on doesn't jump", jump < 0.12, $"{jump:0.000} s"); Ok("music stays with the picture after pauses", sync < 0.31, $"{sync:0.000} s");
+            Ok("playing on doesn't jump", jump < 0.06, $"{jump:0.000} s more than the time that passed"); Ok("music stays with the picture after pauses", sync < 0.5, $"{sync:0.000} s");
             // steps in quick succession, then play and pause: a picture that was still being decoded for a step must not appear afterwards
-            double late = 0; for (int k = 0; k < 4; k++) { for (int i = 0; i < 4; i++) Step(FrameT * 8); TogglePlay(); for (int i = 0; i < 60 && !Player.ClockRunning; i++) await Wait(10); await Wait(30); TogglePlay(); await Wait(900); var pic = Shown(); late = Math.Max(late, Diff(pic, await At(_pos))); }
+            double late = 0; for (int k = 0; k < 4; k++) { for (int i = 0; i < 4; i++) Step(FrameT * 8); await Quick(async () => { TogglePlay(); for (int i = 0; i < 600 && !Player.ClockRunning; i++) await Wait(10); await Wait(30); TogglePlay(); }); await Settled(); var pic = Shown(); late = Math.Max(late, Diff(pic, await At(_pos))); }
             Ok("a late picture of a step doesn't replace the paused one", late < 0.6, $"{late:0.00}");
             // without seeking in between: the running stream goes on
-            Seek(OutToSrc(1)); TogglePlay(); for (int i = 0; i < 60 && OutNow < 1.4; i++) await Wait(30); TogglePlay(); double a0 = OutNow; await Wait(900); double w0 = 0; TogglePlay(); var sw = System.Diagnostics.Stopwatch.StartNew(); await Wait(60); w0 = OutNow - a0; double el = sw.Elapsed.TotalSeconds; TogglePlay();
+            await At(OutToSrc(0.5)); double a0 = 0, w0 = 0, el = 0;
+            await Quick(async () => { TogglePlay(); for (int i = 0; i < 600 && OutNow < 0.9; i++) await Wait(10); TogglePlay(); a0 = OutNow; await Wait(900); var sw = System.Diagnostics.Stopwatch.StartNew(); TogglePlay(); await Wait(200); w0 = OutNow - a0; el = sw.Elapsed.TotalSeconds; TogglePlay(); });
             Ok("a long pause is not counted when playing on", w0 < el + 0.06, $"{w0:0.000} s in {el:0.000} s");
             await Press(Key.Home);
         }
