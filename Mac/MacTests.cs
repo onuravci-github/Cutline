@@ -147,8 +147,10 @@ namespace VideoEditor
         // without a screen tooltips lie inside the window and catch the mouse
         void ToolTip_Off() => Avalonia.Controls.ToolTip.SetServiceEnabled(this, false);
         static Task Wait(int ms = 120) => Task.Delay(ms);
+        /// <summary>A click goes to what was drawn last. On a busy machine drawing without a screen falls behind: bring it up to date first.</summary>
+        void Fresh() { for (int i = 0; i < 3; i++) { Root.UpdateLayout(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Avalonia.Threading.Dispatcher.UIThread.RunJobs(Avalonia.Threading.DispatcherPriority.Render); } }
         Point At(Control c, double x = 0.5, double y = 0.5) => c.TranslatePoint(new Point(c.Bounds.Width * x, c.Bounds.Height * y), this);
-        async Task Click(Point p, AInput.MouseButton b = AInput.MouseButton.Left, AInput.RawInputModifiers m = 0) { this.MouseMove(p, m); this.MouseDown(p, b, m); this.MouseUp(p, b, m); await Wait(); }
+        async Task Click(Point p, AInput.MouseButton b = AInput.MouseButton.Left, AInput.RawInputModifiers m = 0) { Fresh(); this.MouseMove(p, m); this.MouseDown(p, b, m); this.MouseUp(p, b, m); await Wait(); }
         Task Click(Control c) => Click(At(c));
         async Task Drag(Point a, Point b, AInput.RawInputModifiers m = 0, AInput.MouseButton btn = AInput.MouseButton.Left)
         {
@@ -303,14 +305,14 @@ namespace VideoEditor
                 Keyboard.ClearFocus(); for (int i = 0; i < 5 && _undo.Count > un; i++) Undo();
             }
             // ---- a box gives the keyboard up for good after Enter
-            ShowInspectorTab(InspKind.Project, "color"); await Wait(200); await Click(PSat.Box); await Press(Key.Enter); await Click(BtnAspect); await Wait(200); _openMenu?.Close(); await Wait();
+            ShowInspectorTab(InspKind.Project, "color"); await Wait(200); await Click(PSat.Box); await Press(Key.Enter); await Click(BtnAspect); for (int i = 0; i < 60 && _openMenu is not { IsOpen: true }; i++) await Wait(50); bool opened = _openMenu is { IsOpen: true }; _openMenu?.Close(); for (int i = 0; i < 60 && _openMenu is { IsOpen: true }; i++) await Wait(50); await Wait(); Ok("aspect menu opens and closes", opened && _openMenu is { IsOpen: false }, $"{opened}");
             Ok("after Enter the keyboard stays with the editor", Keyboard.FocusedElement is not TextBox, Keyboard.FocusedElement?.GetType().Name ?? "none");
             // ---- menu bar while typing
-            await Wait(400); await Click(PSat.Box); if (!PSat.Box.IsFocused) await Click(PSat.Box); int nl = _layers.Count, ns = _segs.Count; MenuAction("selectAll"); MenuAction("delete"); await Wait(); Ok("menu bar: Delete while typing clears the box only", _layers.Count == nl && _segs.Count == ns && PSat.Box.Text == "", PSat.Box.Text); await Press(Key.Escape); Keyboard.ClearFocus();
+            await Wait(400); await Click(PSat.Box); if (!PSat.Box.IsFocused) await Click(PSat.Box); int nl = _layers.Count, ns = _segs.Count; MenuAction("selectAll"); MenuAction("delete"); await Wait(); Ok("menu bar: Delete while typing clears the box only", _layers.Count == nl && _segs.Count == ns && PSat.Box.Text == "", $"\"{PSat.Box.Text}\" focus {Keyboard.FocusedElement?.GetType().Name}"); await Press(Key.Escape); Keyboard.ClearFocus();
             // ---- trackpad: many small movements
             if (L != null)
             {
-                Seek(OutToSrc((L.Start + L.End) / 2)); SelectLayer(L, false); await Wait(500); double sc = L.Scale, ro = L.Rotation; var c = OverlayCanvas.TranslatePoint(new Point(L.X * OW, L.Y * OH), this);
+                Seek(OutToSrc((L.Start + L.End) / 2)); SelectLayer(L, false); await Wait(500); Fresh(); double sc = L.Scale, ro = L.Rotation; var c = OverlayCanvas.TranslatePoint(new Point(L.X * OW, L.Y * OH), this);
                 for (int i = 0; i < 20; i++) this.MouseWheel(c, new Avalonia.Vector(0.05, 0.05)); await Wait(); Ok("trackpad: 20 small movements = one wheel step", Math.Abs(L.Scale / sc - 1.08) < 0.01, $"{L.Scale / sc:0.000}");
                 for (int i = 0; i < 20; i++) this.MouseWheel(c, new Avalonia.Vector(0, 0.05), AInput.RawInputModifiers.Shift); await Wait(); Ok("trackpad with Shift: one turn step", Math.Abs(L.Rotation - ro - 5) < 0.01, $"{L.Rotation - ro:0.0}°");
                 // ---- colour picker
