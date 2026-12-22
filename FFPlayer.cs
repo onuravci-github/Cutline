@@ -164,6 +164,9 @@ public sealed class FFPlayer
         _ended = false;
         _seekId++;
         _prerollTimer?.Stop();
+#if MAC
+        _pendingSeek = null;   // a step that is still waiting to be decoded: its picture would appear after the next pause
+#endif
         bool live = _vs != null || _ao != null;
         if (live && _clockStarted)
         {
@@ -189,9 +192,14 @@ public sealed class FFPlayer
     public void Pause()
     {
         if (!_playing) return;
+#if MAC
+        if (_clockStarted) { Update(); if (!_playing) return; }   // the picture that is due right now
+        _pos = _shownT >= 0 ? _shownT : Now();   // exactly the picture shown: the next step goes to the one after it
+#else
         _pos = Now();
+#endif
         _playing = false;
-        if (_clockStarted) { _ao?.PauseOut(); _sw.Stop(); }   // the stream stays alive → instant resume
+        if (_clockStarted) { _ao?.PauseOut(); _sw.Stop(); _aFrom = _ao?.PlayedSeconds ?? 0; }   // the stream stays alive → instant resume
         else StopStreams();
     }
 
@@ -231,6 +239,10 @@ public sealed class FFPlayer
     // if the audio clock stalls, switch seamlessly to the stopwatch
     bool _audioClockDead;
     double _lastA = -1, _lastAChange, _swOffset;
+    double _aFrom;         // audio position at the last pause (0: from the start)
+#if MAC
+    double _shownT = -1;   // time of the picture shown by the running stream (-1: none yet)
+#endif
 
     double Now()
     {
@@ -241,7 +253,7 @@ public sealed class FFPlayer
             double a = _ao.PlayedSeconds;
             if (a > _lastA + 1e-4) { _lastA = a; _lastAChange = sw; }
             // (Mac: wireless headphones can take a moment before the first sound)
-            else if (sw - _lastAChange > (a <= 0 && OperatingSystem.IsMacOS() ? 2 : 0.35) && !_ao.Eof)
+            else if (sw - _lastAChange > (a <= _aFrom + 1e-4 && OperatingSystem.IsMacOS() ? 2 : 0.35) && !_ao.Eof)
             {
                 _audioClockDead = true;
                 _swOffset = a - sw;
@@ -266,7 +278,10 @@ public sealed class FFPlayer
         _ao?.Dispose(); _ao = null;
         if (_next != null) { FramePool.Return(_next.Buf); _next = null; }
         _clockStarted = false;
-        _audioClockDead = false; _lastA = -1; _lastAChange = 0; _swOffset = 0;
+        _audioClockDead = false; _lastA = -1; _lastAChange = 0; _swOffset = 0; _aFrom = 0;
+#if MAC
+        _shownT = -1;
+#endif
         _sw.Reset();
     }
 
@@ -309,6 +324,9 @@ public sealed class FFPlayer
             if (show != null)
             {
                 Blit(show.Buf); FramePool.Return(show.Buf); _shown++;
+#if MAC
+                _shownT = show.T;
+#endif
                 double w = _wall.Elapsed.TotalSeconds;
                 if (_startWall >= 0)
                 {

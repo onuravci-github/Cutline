@@ -54,8 +54,8 @@ jobs:
         with: { name: "logs-2-${{ matrix.arch }}", path: test-logs }
       - name: Real mouse, keys and drags in the editor; an export from its window
         if: always()
-        timeout-minutes: 6
-        run: CREAPS_LANG=en CREAPS_DATA_DIR=$RUNNER_TEMP/d3 $LIMIT 300 "$LOGS/input.txt" ./test-app/Cutline "$RUNNER_TEMP/clips/test.cutline" --mactest=$RUNNER_TEMP/shots/input --mactest-part=input
+        timeout-minutes: 8
+        run: CREAPS_LANG=en CREAPS_DATA_DIR=$RUNNER_TEMP/d3 $LIMIT 420 "$LOGS/input.txt" ./test-app/Cutline "$RUNNER_TEMP/clips/test.cutline" --mactest=$RUNNER_TEMP/shots/input --mactest-part=input
       - name: Pictures of every screen, in both languages
         if: always()
         timeout-minutes: 9

@@ -56,6 +56,19 @@ SHA-256'sını doğrular, Cutline'ı kapatıp günceller ve yeniden açar; ayarl
 istenir, senin hakkında hiçbir şey gönderilmez. Kaldırırken (Ayarlar → Uygulamalar) ayarların da silinsin mi diye sorar; projelerin
 ve videoların asla silinmez.
 
+## Mac'te Cutline
+
+- Sürüm sayfasından `Cutline-<sürüm>-Mac-arm64.dmg` (Apple Silicon: M1 ve sonrası) ya da `Cutline-<sürüm>-Mac-x64.dmg` (Intel) dosyasını indir,
+  aç ve Cutline'ı Uygulamalar'a sürükle. macOS 14 veya sonrası gerekir. ffmpeg içindedir.
+- Cutline'ın henüz ücretli Apple sertifikası yok, bu yüzden macOS ilk açılışta durdurur: **Bitti**'yi seç, sonra
+  **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç**. macOS güncellemeden sonra yeniden sorabilir.
+- Düzenleyici ve `.cutline` projeleri Windows'takiyle aynıdır. Bir projeyi taşımak için klasörünü videolarla birlikte kopyala: Cutline dosyaları yeniden bulur.
+- Dışa aktarma, H.264 ve HEVC için varsa Mac'in medya motorunu (VideoToolbox), yoksa işlemciyi kullanır. Yapay zekâ ile büyütme,
+  ara kare üretme ve titreme giderme Mac sürümünde yok.
+- Komut satırı: `/Applications/Cutline.app/Contents/Resources/cutline-cli help`.
+- Ayarlar ve şablonlar: `~/Library/Application Support/Creaps/Cutline`, önbellek: `~/Library/Caches/Creaps.Cutline`, projeler: `~/Documents/Cutline Projects`.
+  Mac sürümü `Mac/` klasöründe (Avalonia, .NET 10); `Mac/package.sh` onu Mac'te paketler.
+
 ## İsteğe bağlı bileşenler (yapay zekâ kişi efektleri, otomatik altyazı)
 
 Kişiyi arka plandan ayırma / arka plan efektleri, yüz/gövde takibi ve otomatik altyazı (Whisper) yerel bir Python betiğiyle
@@ -106,3 +119,7 @@ Kurulumla gelen üçüncü parti bileşenler kendi lisanslarıyla gelir ([THIRD_
 FFmpeg (GPLv3), Real-ESRGAN ncnn Vulkan (MIT) ve modelleri (BSD-3-Clause), RIFE ncnn Vulkan (MIT).
 
 - **Gömülü yapının tam FFmpeg kaynağı:** `ffmpeg version n9.1-55-g7b14643730` = `release/9.1` dalındaki FFmpeg commit'i [7b14643730](https://github.com/FFmpeg/FFmpeg/tree/7b14643730); derleme betikleri: [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). GPL v3 metni yanında `ffmpeg\LICENSE.txt` olarak gelir.
+- **Mac sürümü:** .NET çalışma ortamı, [Avalonia](https://avaloniaui.net), SkiaSharp ve HarfBuzzSharp: MIT lisansı; "Cutline Sans" yazı tipi
+  ([Inter](https://rsms.me/inter/)'in değiştirilmiş hâli): SIL Open Font License 1.1; simgeler ([Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons)): MIT;
+  ayrı program olarak FFmpeg 9.1: **GNU GPL v3**, derleyen [Martin Riedl](https://ffmpeg.martin-riedl.de) ([derleme betiği](https://git.martin-riedl.de/ffmpeg/build-script)),
+  kaynağı: <https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz>. Ayrıntı: [Mac/THIRD_PARTY_NOTICES-mac.txt](Mac/THIRD_PARTY_NOTICES-mac.txt); lisans metinleri [Mac/licenses](Mac/licenses) klasöründe ve uygulamanın içinde.

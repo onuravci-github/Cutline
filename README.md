@@ -59,6 +59,19 @@ SHA-256, closes Cutline, updates it and starts it again; your settings and proje
 requested from GitHub; nothing about you is sent. Uninstalling (Settings → Apps) asks whether to delete your settings too —
 your projects and videos are never deleted.
 
+## Cutline on a Mac
+
+- Download `Cutline-<version>-Mac-arm64.dmg` (Apple Silicon: M1 and later) or `Cutline-<version>-Mac-x64.dmg` (Intel) from the release page,
+  open it and drag Cutline to Applications. Needs macOS 14 or later. ffmpeg is included.
+- Cutline has no paid Apple certificate yet, so macOS stops it the first time: choose **Done**, then
+  **System Settings → Privacy & Security → Open Anyway**. macOS may ask again after an update.
+- Same editor, same `.cutline` projects as on Windows. To move a project, copy its folder together with the videos: Cutline finds the files again.
+- Exports use the Mac's media engine (VideoToolbox) for H.264 and HEVC when it is available, otherwise the processor. AI upscaling,
+  frame interpolation and stabilization are not in the Mac version.
+- Command line: `/Applications/Cutline.app/Contents/Resources/cutline-cli help`.
+- Settings and templates: `~/Library/Application Support/Creaps/Cutline`, cache: `~/Library/Caches/Creaps.Cutline`, projects: `~/Documents/Cutline Projects`.
+  The Mac version is in `Mac/` (Avalonia, .NET 10); `Mac/package.sh` builds it on a Mac.
+
 ## Optional components (AI person effects, automatic subtitles)
 
 Person cut-out / background effects, face/body tracking and automatic subtitles (Whisper) run a local Python script
@@ -115,3 +128,7 @@ Third-party components shipped with the installer keep their own licenses (detai
 - **Exact FFmpeg source of the bundled build:** `ffmpeg version n9.1-55-g7b14643730` = FFmpeg commit [7b14643730](https://github.com/FFmpeg/FFmpeg/tree/7b14643730) on the `release/9.1` branch; build scripts: [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). The GPL v3 text ships next to it as `ffmpeg\LICENSE.txt`.
 - **Real-ESRGAN ncnn Vulkan** — MIT; realesr-animevideov3 models — BSD-3-Clause (Xintao Wang)
 - **RIFE ncnn Vulkan** — MIT (nihui); RIFE v4.6 model — MIT (hzwer)
+- **Mac version:** the .NET runtime, [Avalonia](https://avaloniaui.net), SkiaSharp and HarfBuzzSharp — MIT; the font "Cutline Sans", a changed version of
+  [Inter](https://rsms.me/inter/) — SIL Open Font License 1.1; the icons from [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) — MIT;
+  FFmpeg 9.1 as separate programs — **GNU GPL v3**, build by [Martin Riedl](https://ffmpeg.martin-riedl.de) ([build script](https://git.martin-riedl.de/ffmpeg/build-script)),
+  source: <https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz>. Details: [Mac/THIRD_PARTY_NOTICES-mac.txt](Mac/THIRD_PARTY_NOTICES-mac.txt); the license texts are in [Mac/licenses](Mac/licenses) and in the app.

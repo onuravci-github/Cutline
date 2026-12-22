@@ -24,7 +24,7 @@ namespace VideoEditor
         /// <summary>"Cutline --selftest": the bridge and the Mac parts, without a window.</summary>
         public static int Run()
         {
-            try { Pictures(); Engine(); Paths(); } catch (Exception e) { Check("no exception", false, e.ToString()); }
+            try { Pictures(); Engine(); Pauses(); Paths(); } catch (Exception e) { Check("no exception", false, e.ToString()); }
             foreach (var b in Bad) Console.WriteLine("FAILED: " + b);
             Console.WriteLine($"{_n - Bad.Count} of {_n} passed");
             return Bad.Count == 0 ? 0 : 1;
@@ -59,9 +59,13 @@ namespace VideoEditor
             // the output device may need a moment to start (seconds on GitHub's virtual Mac): measured apart from the clock
             var real = System.Diagnostics.Stopwatch.StartNew(); d.Resume(); double started = real.Elapsed.TotalSeconds; bool Until(Func<bool> f, double s) { var w0 = System.Diagnostics.Stopwatch.StartNew(); while (!f() && w0.Elapsed.TotalSeconds < s) Thread.Sleep(2); return f(); }
             Check("sound: begins to play", Until(() => d.Played > 0.001, 4), $"{d.GetType().Name}, start call {started:0.000} s, first sound after {real.Elapsed.TotalSeconds:0.000} s");
-            double t0 = d.Played; real.Restart(); Thread.Sleep(250); double t = d.Played, r1 = real.Elapsed.TotalSeconds; d.Pause(); Thread.Sleep(120); double t2 = d.Played;
-            Check("sound: runs in real time, stops when paused", t - t0 > r1 - 0.12 && t - t0 < r1 + 0.08 && t2 - t < 0.06, $"{t - t0:0.000} s in {r1:0.000} s, then {t2 - t:0.000} s while paused");
-            d.Resume(); bool all = Until(() => d.AllFree, 4); Check("sound: finished", all, d.Played.ToString("0.000"));
+            double t0 = d.Played; real.Restart(); Thread.Sleep(250); double t = d.Played, r1 = real.Elapsed.TotalSeconds; real.Restart(); d.Pause(); double call = real.Elapsed.TotalSeconds, t2 = d.Played; Thread.Sleep(700); double t3 = d.Played;
+            Check("sound: runs in real time", t - t0 > r1 - 0.12 && t - t0 < r1 + 0.08, $"{t - t0:0.000} s in {r1:0.000} s");
+            Check("sound: a pause fixes the position", t3 == t2 && t2 >= t && t2 - t <= call + 0.02, $"{t2 - t:0.000} s during the call ({call:0.000} s), then {t3 - t2:0.000} s in 0.700 s");
+            // plays on from there: a clock that had run on during the pause would jump to the end at once
+            real.Restart(); d.Resume(); double again = real.Elapsed.TotalSeconds; Until(() => d.Played > t3 + 0.001, 4); double first = real.Elapsed.TotalSeconds, t4 = d.Played;
+            Check("sound: goes on where it stopped", t4 - t3 < 0.1, $"+{t4 - t3:0.000} s; start call {again:0.000} s, sound after {first:0.000} s");
+            real.Restart(); bool all = Until(() => d.AllFree, 4); double rest = real.Elapsed.TotalSeconds; Check("sound: the rest is played to the end", all && rest > 0.6 - t4 - 0.15 && rest < 0.6 - t4 + 0.25, $"{0.6 - t4:0.000} s of sound in {rest:0.000} s, position {d.Played:0.000}");
             // the clock over a longer time (a clock counted at the device's rate instead of 48 kHz would be 8 % off) and after a gap
             using var d2 = AudioDevice.Open(6, 19200); int given = 0; void Fill() { while (given < 25 && d2.FreeBuffer() is >= 0 and var i) { d2.Write(i, b, b.Length); given++; } }
             Fill(); d2.Resume(); for (int i = 0; i < 800 && d2.Played < 0.2; i++) { Fill(); Thread.Sleep(5); }
@@ -69,6 +73,37 @@ namespace VideoEditor
             double got = d2.Played - a0, was = real.Elapsed.TotalSeconds; Check("sound: clock keeps the right speed", Math.Abs(got / was - 1) < 0.04, $"{got:0.000} s in {was:0.000} s");
             Thread.Sleep(900); given = 23; Fill(); double end = d2.Played; Thread.Sleep(80); double after = d2.Played;
             Check("sound: a gap doesn't move the clock ahead", end is > 2.3 and < 2.56 && after < 2.72, $"{end:0.000} {after:0.000}");
+        }
+
+        /// <summary>A queue that behaves like the one measured on a real Mac: the clock runs on whatever happens, buffers come back a little early, ending it reports all.</summary>
+        sealed class FakeQueue(int n, Action<int> done, List<byte> heard) : AudioDevice.IQueue
+        {
+            readonly List<(int buf, byte[] data)> _q = new(); readonly System.Diagnostics.Stopwatch _sw = new(); double _at; bool _end; Timer _t;
+            public bool Enqueue(int buffer, byte[] data, int from, int count) { lock (_q) { if (_q.Count >= n) return false; _q.Add((buffer, data[from..(from + count)])); return true; } }
+            public int Start() { _sw.Start(); _t = new Timer(_ => Run(0.01), null, 1, 1); return 0; }
+            public double Raw() => _sw.IsRunning ? _sw.Elapsed.TotalSeconds : -1;
+            void Run(double early) { lock (_q) while (!_end && _q.Count > 0 && _at + _q[0].data.Length / 192000.0 <= _sw.Elapsed.TotalSeconds + early) { var (b, x) = _q[0]; _q.RemoveAt(0); _at += x.Length / 192000.0; heard.AddRange(x); done(b); } }
+            // what has been heard of the last buffer, then the reports for everything still waiting
+            public void Dispose() { lock (_q) { _t?.Dispose(); if (_sw.IsRunning) Run(0); if (_q.Count > 0 && _sw.IsRunning) heard.AddRange(_q[0].data.Take(Math.Max(0, (int)((_sw.Elapsed.TotalSeconds - _at) * 48000)) * 4)); _end = true; foreach (var (b, _) in _q) done(b); _q.Clear(); } }
+        }
+
+        /// <summary>Sound with many pauses: nothing is lost, nothing comes twice, and the clock only counts what was heard.</summary>
+        static void Pauses()
+        {
+            var heard = new List<byte>(); using var d = new AudioDevice.QueueDevice(6, (n, done) => new FakeQueue(n, done, heard)); bool stop = false; int made = 0;
+            var all = new byte[192000 * 2]; for (int i = 0; i < all.Length / 4; i++) BitConverter.TryWriteBytes(all.AsSpan(i * 4), i + 1);   // 2 s, every sample numbered
+            var pump = new Thread(() => { while (!stop && made < all.Length) if (d.FreeBuffer() >= 0) { if (d.Write(0, all[made..(made + 19200)], 19200)) made += 19200; } else Thread.Sleep(2); }); pump.Start();
+            Thread.Sleep(50); var on = new System.Diagnostics.Stopwatch(); double worst = 0, still = 0; int pauses = 0;
+            while (d.Played < 1.95 && pauses < 60)
+            {
+                d.Resume(); on.Start(); Thread.Sleep(20 + pauses * 37 % 60); on.Stop(); d.Pause(); pauses++; double p = d.Played; Thread.Sleep(pauses % 5 == 0 ? 250 : 8); still = Math.Max(still, Math.Abs(d.Played - p)); worst = Math.Max(worst, Math.Abs(p - on.Elapsed.TotalSeconds));
+            }
+            stop = true; pump.Join(); d.Resume(); Thread.Sleep(250); d.Pause();
+            var h = heard.ToArray(); int bad = 0; long last = 0, twice = 0, lost = 0;
+            for (int i = 0; i + 3 < h.Length; i += 4) { long v = BitConverter.ToInt32(h, i); if (v != last + 1) { bad++; if (v <= last) twice += last - v + 1; else lost += v - last - 1; } last = v; }
+            // the pretended queue notices the end of a buffer up to a few ms late: samples at a pause may be off by that much
+            Check("many pauses: position stands still and counts only the time played", still == 0 && worst < 0.05, $"{pauses} pauses, moved {still:0.000} s, worst difference {worst:0.000} s");
+            Check("many pauses: the sound has no holes and no repeats", last > 48000 * 1.9 && twice < 480 * pauses && lost < 480 * pauses && bad <= pauses * 2, $"{h.Length / 192000.0:0.00} s heard, {bad} joints, {twice} samples twice, {lost} lost");
         }
 
         /// <summary>A project from a Windows PC: its files are found around the project.</summary>
@@ -186,6 +221,7 @@ namespace VideoEditor
             Ok("music plays with it", _mp3Path == null || _mp3.Playing && Math.Abs(_mp3.Position.TotalSeconds - OutNow) < 0.35, $"music {_mp3.Position.TotalSeconds:0.00} · video {OutNow:0.00}");
             Pic("03_playing");
             await Press(Key.Space); Ok("key: Space pauses", !_playing);
+            await PauseTests();
 
             // ---- a sound track that is shorter than the picture
             var shortClip = Path.Combine(_mt, "short-sound.mp4");
@@ -295,6 +331,35 @@ namespace VideoEditor
             var mi = File.Exists(outp) ? await FF.Probe(outp) : null;
             Ok("export from the window", mi != null && Math.Abs(mi.Duration - 3) < 0.15 && mi.Height == 480 && mi.HasAudio, mi == null ? ExTitle.Text + " " + ExError.Text : $"{mi.Duration:0.00} s {mi.Width}×{mi.Height} {mi.VCodec}/{mi.ACodec} {Path.GetFileName(outp)}"); Pic("07_export_done");
             await Click(BtnExClose);
+        }
+
+        byte[] Shown() { var b = (ABitmap)VideoImage.Source; var z = new byte[b.PixelSize.Width * b.PixelSize.Height * 4]; b.CopyPixels(z, b.PixelSize.Width * 4, 0); return z; }
+        static double Diff(byte[] a, byte[] b) { if (a.Length != b.Length) return 999; double s = 0; for (int i = 0; i < a.Length; i += 7) s += Math.Abs(a[i] - b[i]); return s / (a.Length / 7); }
+
+        /// <summary>After a pause the playhead is on the picture shown; steps go to its neighbours; playing on doesn't jump.</summary>
+        async Task PauseTests()
+        {
+            double off = 0, moved = 0, jump = 0, sync = 0, next = 999, twoSteps = 0; int n = 0; string detail = "";
+            async Task<byte[]> At(double t) { Seek(t); var a = Shown(); for (int i = 0, same = 0; i < 60 && same < 6; i++) { await Wait(100); var b = Shown(); same = Diff(a, b) == 0 && i > 4 ? same + 1 : 0; a = b; } return a; }   // waits until the picture has settled
+            for (int k = 0; k < 6; k++)
+            {
+                double before = OutNow; TogglePlay(); for (int i = 0; i < 40 && OutNow - before < 0.02; i++) await Wait(15);
+                double j0 = OutNow; jump = Math.Max(jump, j0 - before); await Wait(260 + k * 23);
+                if (_mp3Path != null && _mp3.ClockRunning) sync = Math.Max(sync, Math.Abs(_mp3.Position.TotalSeconds - MusicClip.SongAt(OutNow, PMp3Off.Value, _mp3In)));
+                TogglePlay(); double p = _pos; await Wait(k % 2 == 0 ? 700 : 60); double q = _pos; await Wait(30); moved = Math.Max(moved, Math.Abs(_pos - q)); var pic = Shown();
+                double o1 = Diff(pic, await At(q)); off = Math.Max(off, o1); if (o1 > 0.6) detail += $" | {k}: at {q:0.0000} {o1:0.00}, before {Diff(pic, await At(q - FrameT)):0.00}, after {Diff(pic, await At(q + FrameT)):0.00}";   // the picture that belongs to the playhead
+                next = Math.Min(next, Diff(pic, await At(q + FrameT))); twoSteps = Math.Max(twoSteps, Diff(pic, await At(q))); n++;      // the one after it, and back
+            }
+            Ok("paused: the playhead stands on the picture shown", off < 0.6 && moved == 0, $"difference {off:0.00}, moved {moved:0.000} s, {n} pauses{detail}");
+            Ok("one step forward is another picture, one back the same again", next > off + 0.1 && twoSteps < 0.6, $"{next:0.00} / {twoSteps:0.00}");
+            Ok("playing on doesn't jump", jump < 0.12, $"{jump:0.000} s"); Ok("music stays with the picture after pauses", sync < 0.31, $"{sync:0.000} s");
+            // steps in quick succession, then play and pause: a picture that was still being decoded for a step must not appear afterwards
+            double late = 0; for (int k = 0; k < 4; k++) { for (int i = 0; i < 4; i++) Step(FrameT * 8); TogglePlay(); for (int i = 0; i < 60 && !Player.ClockRunning; i++) await Wait(10); await Wait(30); TogglePlay(); await Wait(900); var pic = Shown(); late = Math.Max(late, Diff(pic, await At(_pos))); }
+            Ok("a late picture of a step doesn't replace the paused one", late < 0.6, $"{late:0.00}");
+            // without seeking in between: the running stream goes on
+            Seek(OutToSrc(1)); TogglePlay(); for (int i = 0; i < 60 && OutNow < 1.4; i++) await Wait(30); TogglePlay(); double a0 = OutNow; await Wait(900); double w0 = 0; TogglePlay(); var sw = System.Diagnostics.Stopwatch.StartNew(); await Wait(60); w0 = OutNow - a0; double el = sw.Elapsed.TotalSeconds; TogglePlay();
+            Ok("a long pause is not counted when playing on", w0 < el + 0.06, $"{w0:0.000} s in {el:0.000} s");
+            await Press(Key.Home);
         }
 
         /// <summary>The menu bar, each key once, questions, and the buttons of the track headers.</summary>
