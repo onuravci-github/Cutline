@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Cutline for macOS (Avalonia). The project format, export, tools, command line and the editor's code are the same files the Windows
+       app compiles; Wpf\ is the bridge that lets the editor's WPF code run on Avalonia. See README.md. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>Cutline</AssemblyName>
+    <RootNamespace>VideoEditor</RootNamespace>
+    <StartupObject>VideoEditor.MacProgram</StartupObject>
+    <Product>Cutline</Product>
+    <Company>Creaps</Company>
+    <Authors>Onur AVCI</Authors>
+    <Copyright>© 2026 Onur AVCI</Copyright>
+    <!-- one version number for both systems: taken from the Windows project -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../Cutline.csproj')), '(?&lt;=&lt;Version&gt;)[^&lt;]+').Value)</Version>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DefineConstants>$(DefineConstants);MAC</DefineConstants>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <!-- CA1416: the shared CreapsLinks.cs asks the Windows registry (guarded; Creaps Hub is not offered on a Mac) -->
+    <NoWarn>$(NoWarn);CS1591;CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <!-- draws text, layers and subtitles for cutline-cli without a window -->
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+  </ItemGroup>
+
+  <!-- shared with Windows: everything except the parts that have their own version here -->
+  <ItemGroup>
+    <Compile Include="..\*.cs" Exclude="..\Usings.cs;..\App.xaml.cs;..\ColorEffect.cs" LinkBase="Shared" />
+    <Compile Include="..\cli\*.cs" LinkBase="Shared\cli" />
+    <EmbeddedResource Include="..\Localization\Strings.en.txt" LogicalName="Strings.en.txt" WithCulture="false" />
+    <EmbeddedResource Include="..\Localization\Strings.tr.txt" LogicalName="Strings.tr.txt" WithCulture="false" />
+    <EmbeddedResource Include="Strings.mac.en.txt" LogicalName="Strings.mac.en.txt" WithCulture="false" />
+    <EmbeddedResource Include="Strings.mac.tr.txt" LogicalName="Strings.mac.tr.txt" WithCulture="false" />
+    <AvaloniaResource Include="..\Assets\Cutline-512.png" Link="Assets\Cutline-512.png" />
+    <AvaloniaResource Include="Assets\*.ttf" />
+    <None Include="..\ai\cutline_ai.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="ai\cutline_ai.py" />
+  </ItemGroup>
+
+  <!-- self-tests: only with -p:SelfTest=true, never in a release. Tests\ is local (not in the repository): used when it is there -->
+  <PropertyGroup Condition="'$(SelfTest)' == 'true'"><DefineConstants>$(DefineConstants);SELF_TESTS</DefineConstants></PropertyGroup>
+  <PropertyGroup Condition="'$(SelfTest)' == 'true' And Exists('$(MSBuildThisFileDirectory)..\Tests')"><DefineConstants>$(DefineConstants);LOCAL_TESTS</DefineConstants></PropertyGroup>
+  <PropertyGroup Condition="!$(DefineConstants.Contains('LOCAL_TESTS'))"><NoWarn>$(NoWarn);CS0649</NoWarn></PropertyGroup>
+  <ItemGroup Condition="'$(SelfTest)' == 'true' And Exists('$(MSBuildThisFileDirectory)..\Tests')"><Compile Include="..\Tests\*.cs" Exclude="..\Tests\NotifyShots.cs;..\Tests\UpdateShots.cs" LinkBase="Tests" /></ItemGroup>
+  <ItemGroup Condition="'$(SelfTest)' != 'true'"><Compile Remove="MacTests.cs" /></ItemGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+</Project>

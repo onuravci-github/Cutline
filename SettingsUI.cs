@@ -266,8 +266,12 @@ public partial class MainWindow
     async Task AskRestart()
     {
         if (!await Ask(Loc.T("settings.restart.title"), Loc.T("settings.restart.text"), Loc.T("settings.restart.now"), Loc.T("settings.restart.later"))) { Toast(Loc.T("settings.saved_next_start")); return; }
+#if MAC
+        Updates.Reopen = true;
+#else
         var exe = Environment.ProcessPath;
         Closed += (o, e) => { try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, Arguments = _projPath != null ? $"\"{_projPath}\"" : "" }); } catch { } };
+#endif
         Close();
     }
 
@@ -456,7 +460,7 @@ public partial class MainWindow
                 Row(Loc.T("settings.preview.video_layer"), Combo(new[] { ("full", Loc.T("settings.preview.video_layer_full")), ("pip", Loc.T("settings.preview.video_layer_pip")) }, e.VideoLayerLayout == "pip" ? "pip" : "full", v => e.VideoLayerLayout = v),
                     Loc.T("settings.preview.video_layer_hint"));
                 _setPage.Children.Add(new TextBlock { Text = Loc.T("settings.preview.new_clips"), Style = (Style)FindResource("SectionTitle"), Margin = new Thickness(0, 10, 0, 12) });
-                Row(Loc.T("settings.preview.default_trans"), Combo(Transitions.All.Select(k => (k.Key, k.Name)), Transitions.Norm(e.DefaultTrans), v => e.DefaultTrans = v),
+                Row(Loc.T("settings.preview.default_trans"), Combo(VideoEditor.Transitions.All.Select(k => (k.Key, k.Name)), VideoEditor.Transitions.Norm(e.DefaultTrans), v => e.DefaultTrans = v),
                     Loc.T("settings.preview.default_trans_hint"));
                 Row(Loc.T("settings.preview.trans_dur"), Combo(new[] { (0.3, "0.3"), (0.5, "0.5"), (0.8, "0.8"), (1.0, "1"), (1.5, "1.5"), (2.0, "2") }.Select(x => (x.Item1, Loc.F("settings.preview.trans_dur_sec", x.Item2))), e.DefaultTransDur, v => e.DefaultTransDur = v));
                 break;

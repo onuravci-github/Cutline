@@ -406,7 +406,7 @@ public partial class MainWindow
     Button FbCap(string key, string glyph, string cap, string tip, Action a, Transform iconXf = null)
     {
         var ic = new TextBlock { Text = glyph, FontFamily = (FontFamily)FindResource("Icons"), FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center };
-        if (iconXf != null) { ic.RenderTransformOrigin = new Point(0.5, 0.5); ic.RenderTransform = iconXf; }
+        if (iconXf != null) { ic.RenderTransformOrigin = Centre; ic.RenderTransform = iconXf; }
         var b = new Button
         {
             Style = (Style)FindResource("GhostButton"), Height = 42, MinWidth = 44, Padding = new Thickness(6, 0, 6, 0), ToolTip = tip, Focusable = false, Margin = new Thickness(1),
@@ -538,7 +538,7 @@ public partial class MainWindow
         if (clip) MarkFitButtons();
         _frameBar.Visibility = Visibility.Visible;
         double s = _pvScale, sw = Stage.ActualWidth, sh = Stage.ActualHeight;
-        var fr = new Rect(new Point(_pvOrigin.X + outerBounds.Left * s, _pvOrigin.Y + outerBounds.Top * s), new Point(_pvOrigin.X + outerBounds.Right * s, _pvOrigin.Y + outerBounds.Bottom * s));
+        var fr = RectOf(new Point(_pvOrigin.X + outerBounds.Left * s, _pvOrigin.Y + outerBounds.Top * s), new Point(_pvOrigin.X + outerBounds.Right * s, _pvOrigin.Y + outerBounds.Bottom * s));
         var avoid = FrameHandleRects();
         if (OffChipRect() is { IsEmpty: false } oc) avoid.Add(oc);   // DD fix 2: does not cover the "Bring playhead" chip either
         var (r, vert, over) = ChooseFrameBarRect(fr, avoid, _fbSizeH, _fbSizeV, sw, sh);
@@ -904,7 +904,7 @@ public partial class MainWindow
                 if (L) x0 = x1 - w; else x1 = x0 + w;
                 if (T) y0 = y1 - h; else y1 = y0 + h;
             }
-            r = new Rect(new Point(x0, y0), new Point(x1, y1));
+            r = RectOf(new Point(x0, y0), new Point(x1, y1));
         }
         SetFcFromLocal(r, g, fx, fy);
         UpdateFcAdorner();

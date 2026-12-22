@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
+using System.Windows.Input;
 using Path = System.IO.Path;
 
 namespace VideoEditor;
@@ -152,7 +153,7 @@ public partial class MainWindow
         foreach (var c in new[] { "#00B140", "#0D0E11", "#FFFFFF", "#FFD23F", "#FF4D8D", "#3D8BFF", "#7B6CFF", "#FF6B4A" })
         {
             var col = c;
-            var b = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Margin = new Thickness(0, 0, 6, 0), Cursor = System.Windows.Input.Cursors.Hand,
+            var b = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand,
                 Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(c)), BorderBrush = Brushes.White, BorderThickness = new Thickness(string.Equals(c, cur, StringComparison.OrdinalIgnoreCase) ? 2 : 0.5) };
             b.MouseLeftButtonUp += (s, e) => { set(col); BuildAi(); };
             wp.Children.Add(b);
@@ -194,7 +195,7 @@ public partial class MainWindow
             if (es.Ai?.Any == true) await AiFx.Prepare(_src, _info, es, (int)Math.Round(FullW) & ~1, (int)Math.Round(FullH) & ~1, Path.Combine(dir, "ai"), m => Dispatcher.BeginInvoke(() => BusyText.Text = m), ct);
             if (_layers.Any(l => l.AiCut)) _aiCutMasks = await AiService.PrepareCuts(_layers, m => Dispatcher.BeginInvoke(() => BusyText.Text = m), ct);
             if (_layers.Count > 0) es.Overlays = RenderOverlaysForExport(out ovDir);
-            if (es.HasTransitions) es.Trans = await Transitions.PrepareForExport(_src, _info, es, _info.Width, _info.Height, Path.Combine(dir, "tr"), m => Dispatcher.BeginInvoke(() => BusyText.Text = m), ct);
+            if (es.HasTransitions) es.Trans = await VideoEditor.Transitions.PrepareForExport(_src, _info, es, _info.Width, _info.Height, Path.Combine(dir, "tr"), m => Dispatcher.BeginInvoke(() => BusyText.Text = m), ct);
             if (BurnSubs(new ExportOpts())) (es.SubList, es.SubY) = await RenderSubsForExport(Path.Combine(dir, "sub"), null);
             var outp = Path.Combine(FF.TempDir, "cutline_preview.mp4");
             BusyText.Text = Loc.T("ai.encoding");

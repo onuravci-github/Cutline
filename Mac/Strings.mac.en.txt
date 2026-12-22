@@ -1,0 +1,24 @@
+# Texts that are different on a Mac, and texts only the Mac version has. Read after ..\Localization\Strings.en.txt.
+# "Ctrl" and "Alt" are turned into ⌘ and ⌥ by Loc.cs, so shortcuts need no line here.
+settings.general.lang_auto=Same as macOS
+main.busy.stall=The player got stuck on this video.\nPreparing a preview copy (export still uses the original)…
+main.ex.gpu=Media engine of this Mac (fast)
+settings.export.enc_gpu=Media engine (fast)
+main.gpu_info=Export uses the Mac's media engine when it can
+mac.menu.settings=Settings…
+mac.menu.file=File
+mac.menu.edit=Edit
+mac.menu.view=View
+mac.update.move=To get updates, move Cutline to the Applications folder first.
+mac.update.downloading=Downloading Cutline {0}…
+mac.update.ready=Cutline {0} is ready
+mac.update.ready_text=Cutline closes, puts the new version in place and opens again. It takes a few seconds.
+mac.update.at_quit=The new version is put in place when you quit Cutline.
+mac.update.failed=The update didn't work
+mac.update.failed_text=Cutline {0} could not be put in place, so this is still the version you had. You can download the new one yourself and drag it to the Applications folder.
+mac.update.open_page=Open the download page
+mac.no_stabilize=This project uses stabilization, which the Mac version does not have: the picture stays as it is
+settings.general.project_dir_empty=Documents/{0}
+main.ex.enc_gpu=media engine
+export.gpu=media engine
+main.ex.gpu_fallback=The media engine could not start, trying the processor…

@@ -63,7 +63,11 @@ public static class AppPaths
             lock (Gate)
             {
                 _cache ??= Override is { } o ? Path.Combine(o, "Cutline-cache")
+#if MAC
+                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Caches", AppId);
+#else
                     : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Creaps", "Cutline");
+#endif
                 return _cache;
             }
         }

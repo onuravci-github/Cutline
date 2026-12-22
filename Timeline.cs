@@ -10,7 +10,7 @@ namespace VideoEditor;
 /// layers, music and beats are in OUTPUT time. By default OUTPUT time is drawn on screen (magnetic main track like CapCut:
 /// cut areas are invisible, a sped-up part looks proportionally shorter). OutputView = false: source time (cut areas as hatched gaps).
 /// Screen ↔ time: X(source) / T(x) → source; XOut(output) / TOut(x) → output; XV / TV → view time (ruler).
-public class Timeline : FrameworkElement
+public class Timeline : DrawnElement
 {
     public const double Pad = 12, RulerH = 26;
     /// Row heights (UX round 1): if they do not fit in the timeline area they shrink together between the largest and smallest (FitRows; like CapCut).
@@ -363,7 +363,7 @@ public class Timeline : FrameworkElement
     /// A clip body was dragged and dropped on the main track: (clip order, new order)
     public event Action<int, int> ClipMoved;
     public event Action ViewChanged;
-    public event Action<double> ContextRequested;
+    public event Action<double> RulerContext;
     public event Action UserZoomed;
 
     enum Drag { None, Scrub, TrimS, TrimE, InF, OutF, Pending, Range, Pan, LMove, LTrimS, LTrimE, LSlip, SMove, STrimS, STrimE, Body, CMove, Box, Vol, MMove, MTrimS, MTrimE }
@@ -438,7 +438,6 @@ public class Timeline : FrameworkElement
     static readonly Typeface FaceIcons = new(new FontFamily("Segoe MDL2 Assets"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     static readonly double[] Steps = { 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600 };
 
-    static T Fr<T>(T f) where T : Freezable { f.Freeze(); return f; }
     static Brush MakeHatch() => MakeHatch(0x22, 0xFF, 0x5C, 0x6C);
     static Brush MakeHatch(byte a, byte r, byte g0, byte b0)
     {
@@ -454,7 +453,7 @@ public class Timeline : FrameworkElement
             Viewbox = new Rect(0, 0, 10, 10), ViewboxUnits = BrushMappingMode.Absolute,
         };
         b.Freeze();
-        return b;
+        return b.AsBrush();
     }
 
     public Timeline()
@@ -682,7 +681,7 @@ public class Timeline : FrameworkElement
         if (stick > 0) dc.Pop();
         if (_drag == Drag.Box)
         {
-            var br = new Rect(_boxA, _boxB);
+            var br = RectOf(_boxA, _boxB);
             dc.DrawRectangle(BoxFill, BoxPen, br);
         }
         dc.Pop();
@@ -1686,7 +1685,7 @@ public class Timeline : FrameworkElement
                     }
                     int th = TransHit(p);
                     if (th != _transHover) { _transHover = th; Refresh(); }
-                    if (th >= 0) { Cursor = Cursors.Hand; SetTip(TransMarks[th].kind == "none" ? Loc.T("tl.trans_add") : Loc.F("tl.trans_change", Transitions.Get(TransMarks[th].kind).Name)); break; }
+                    if (th >= 0) { Cursor = Cursors.Hand; SetTip(TransMarks[th].kind == "none" ? Loc.T("tl.trans_add") : Loc.F("tl.trans_change", VideoEditor.Transitions.Get(TransMarks[th].kind).Name)); break; }
                     // the edge cursor only where pressing would trim (not on an empty layer track, nle-19)
                     double edgeTop = LayLanes > 0 ? LayTop + LanesH : ViewTop + RulerH;
                     bool edge = !InRuler(p) && p.Y >= edgeTop && p.Y < AudY + AudH && !MainLocked && EdgeHit(p.X).idx >= 0;
@@ -2029,7 +2028,7 @@ public class Timeline : FrameworkElement
         }
         else if (drag == Drag.Box)
         {
-            var r = new Rect(_boxA, p);
+            var r = RectOf(_boxA, p);
             var lays = LayerBars.Where(b => BarRect(b).IntersectsWith(r)).Select(b => b.Index).ToList();
             var segs = new List<int>();
             if (r.Bottom >= VidY && r.Top <= AudY + AudH)
@@ -2106,7 +2105,7 @@ public class Timeline : FrameworkElement
             case "lane": LaneContext?.Invoke(LaneAt(p.Y), Math.Max(0, TOut(p.X))); break;
             case "music": MusicContext?.Invoke(); break;
             case "seg": SegContext?.Invoke(t, SegOps.IndexAt(Segs, T(p.X))); break;
-            case "ruler": case "general": ContextRequested?.Invoke(t); break;
+            case "ruler": case "general": RulerContext?.Invoke(t); break;
         }
         return r;
     }
@@ -2119,6 +2118,10 @@ public class Timeline : FrameworkElement
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
         if (Duration <= 0) return;
+#if MAC
+        // trackpad: a sideways movement scrolls sideways (Windows: WM_MOUSEHWHEEL in SelectionUI.cs)
+        if (Math.Abs(e.DeltaX) > Math.Abs(e.Delta)) { HWheel(e.DeltaX); e.Handled = true; return; }
+#endif
         Wheel(e.GetPosition(this), e.Delta, Keyboard.Modifiers);
         e.Handled = true;
     }
@@ -2145,7 +2148,7 @@ public class Timeline : FrameworkElement
 }
 
 /// Playhead and mouse cursor — only this layer is redrawn every frame.
-public class TimelineOverlay : FrameworkElement
+public class TimelineOverlay : DrawnElement
 {
     public Timeline TL;
     static readonly Brush HeadBrush = Fr(new SolidColorBrush(Color.FromRgb(0xFF, 0x55, 0x66)));
@@ -2156,7 +2159,6 @@ public class TimelineOverlay : FrameworkElement
     static readonly Brush DragBg = Fr(new SolidColorBrush(Color.FromArgb(0xE8, 0x7B, 0x6C, 0xFF)));
     static readonly Pen SnapPen = Fr(new Pen(Fr(new SolidColorBrush(Color.FromArgb(0xE0, 0xFF, 0xD2, 0x3F))), 1.2));
     static readonly Typeface Face = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
-    static T Fr<T>(T f) where T : Freezable { f.Freeze(); return f; }
 
     public TimelineOverlay() { IsHitTestVisible = false; ClipToBounds = true; }
 

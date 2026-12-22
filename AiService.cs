@@ -62,6 +62,9 @@ public static class AiService
         get
         {
             if (_py != null) return _py;
+#if MAC
+            return _py = MacFF.Python();
+#else
             foreach (var c in new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "py.exe") })
                 if (File.Exists(c)) return _py = c;
             foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
@@ -69,6 +72,7 @@ public static class AiService
                 try { foreach (var n in new[] { "py.exe", "python.exe" }) { var c = Path.Combine(dir.Trim(), n); if (File.Exists(c) && !c.Contains("WindowsApps")) return _py = c; } } catch { }
             }
             return null;
+#endif
         }
     }
 

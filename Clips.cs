@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
+using System.Windows.Media.Effects;
 using Path = System.IO.Path;
 
 namespace VideoEditor;
@@ -95,7 +96,7 @@ public partial class MainWindow
             im.Width = iw; im.Height = ih;
             im.Clip = null;
             Canvas.SetLeft(im, r.x + (r.w - iw) / 2); Canvas.SetTop(im, r.y + (r.h - ih) / 2);
-            im.RenderTransformOrigin = new Point(0.5, 0.5);
+            im.RenderTransformOrigin = Centre;
             if (rot == 0 && !fh && !fv) { im.RenderTransform = Transform.Identity; return; }
             var tg = new TransformGroup();
             tg.Children.Add(new RotateTransform(rot));                       // FF: transpose first
@@ -113,7 +114,7 @@ public partial class MainWindow
             double iw = rot is 90 or 270 ? r.h : r.w, ih = rot is 90 or 270 ? r.w : r.h;
             VideoImage.Width = iw; VideoImage.Height = ih;
             Canvas.SetLeft(VideoImage, 0); Canvas.SetTop(VideoImage, 0);
-            VideoImage.RenderTransformOrigin = new Point(0, 0);
+            VideoImage.RenderTransformOrigin = TopLeft;
             var m = Matrix.Identity;
             m.Translate(-iw / 2, -ih / 2);
             m.Rotate(rot);
@@ -132,9 +133,9 @@ public partial class MainWindow
             if (VideoBg.Effect == null)
             {
                 VideoBg.SetBinding(Image.SourceProperty, new System.Windows.Data.Binding("Source") { Source = VideoImage });
-                VideoBg.Effect = new System.Windows.Media.Effects.BlurEffect { KernelType = System.Windows.Media.Effects.KernelType.Gaussian, RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance };
+                VideoBg.Effect = new BlurEffect { KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
             }
-            ((System.Windows.Media.Effects.BlurEffect)VideoBg.Effect).Radius = Math.Clamp(Math.Min(W, H) / 40, 4, 40) * 2.2;   // boxblur r:2 ≈
+            ((BlurEffect)VideoBg.Effect).Radius = Math.Clamp(Math.Min(W, H) / 40, 4, 40) * 2.2;   // boxblur r:2 ≈
             Place(VideoBg, ClipFrame.Rect(sw, sh, W, H, new SegView { Rot = rot, FlipH = v?.FlipH == true, FlipV = v?.FlipV == true }, "crop"), rot, v?.FlipH == true, v?.FlipV == true);
             VideoBg.Visibility = Visibility.Visible;
         }
@@ -174,7 +175,7 @@ public partial class MainWindow
                 catch (Exception ex) { Toast(Loc.F("clips.open_failed", ex.Message)); continue; }
                 if (info.Duration <= 0.05) { Toast(Loc.F("clips.no_duration", Path.GetFileName(p))); continue; }
                 if (_info.HasVideo && !info.HasVideo) { Toast(Loc.F("clips.no_picture", Path.GetFileName(p))); continue; }
-                var c = new ClipRef { Path = p, Info = info, Off = Dur, TransKind = Transitions.Norm(AppSettings.Cur.DefaultTrans), TransDur = AppSettings.Cur.DefaultTransDur };
+                var c = new ClipRef { Path = p, Info = info, Off = Dur, TransKind = VideoEditor.Transitions.Norm(AppSettings.Cur.DefaultTrans), TransDur = AppSettings.Cur.DefaultTransDur };
                 _clips.Add(c);
                 _segs.Add(new Seg(c.Off, c.End));
                 added++;

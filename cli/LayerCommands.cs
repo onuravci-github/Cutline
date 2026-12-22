@@ -37,7 +37,7 @@ static partial class Program
                 L.Font = Font;
             }
             if (Color != null) { if (template) L.C1 = Color.Value; else L.TextColor = Color.Value; }
-            if (BgColor is { } bc) { L.Bg = true; L.Outline = false; L.BgColor = System.Windows.Media.Color.FromRgb(bc.R, bc.G, bc.B); L.BgOpacity = bc.A / 255.0; }
+            if (BgColor is { } bc) { L.Bg = true; L.Outline = false; L.BgColor = Platform.Rgb(bc.R, bc.G, bc.B); L.BgOpacity = bc.A / 255.0; }
             // volume does not touch HasAudio: HasAudio is only the file's real audio stream (IP4); muting is done with Mute
             if (Volume != null && L.Kind == LayerKind.Video) L.Volume = Volume.Value;
         }

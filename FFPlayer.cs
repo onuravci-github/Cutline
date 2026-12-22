@@ -208,14 +208,14 @@ public sealed class FFPlayer
     }
 
     // while stopped: when seeking settles (150 ms of quiet), pre-roll the streams from that point
-    System.Windows.Threading.DispatcherTimer _prerollTimer;
+    DispatcherTimer _prerollTimer;
     int _seekId;
 
     void SchedulePreroll()
     {
         if (_prerollTimer == null)
         {
-            _prerollTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+            _prerollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
             _prerollTimer.Tick += (s, e) =>
             {
                 _prerollTimer.Stop();
@@ -240,13 +240,18 @@ public sealed class FFPlayer
         {
             double a = _ao.PlayedSeconds;
             if (a > _lastA + 1e-4) { _lastA = a; _lastAChange = sw; }
-            else if (sw - _lastAChange > 0.35 && !_ao.Eof)
+            // (Mac: wireless headphones can take a moment before the first sound)
+            else if (sw - _lastAChange > (a <= 0 && OperatingSystem.IsMacOS() ? 2 : 0.35) && !_ao.Eof)
             {
                 _audioClockDead = true;
                 _swOffset = a - sw;
                 Log($"audio clock stalled at {a:0.000} -> stopwatch, kicking waveOut");
                 _ao.Kick();
             }
+#if MAC
+            // the sound track is shorter than the picture: go on with the stopwatch from here
+            if (!_audioClockDead && _ao.Finished) { _audioClockDead = true; _swOffset = a - sw; }
+#endif
             if (!_audioClockDead) return _startT + a * _speed;
         }
         return _startT + (sw + _swOffset) * _speed;
@@ -559,8 +564,12 @@ public sealed class FFPlayer
         const int GainBlock = 48;
         readonly Process _p;
         readonly Thread _th;
+#if MAC
+        AudioDevice _dev;   // Mac\AudioDevice.cs
+#else
         IntPtr _hwo;
         readonly IntPtr[] _hdr = new IntPtr[NBuf], _data = new IntPtr[NBuf];
+#endif
         readonly CancellationTokenSource _cts = new();
         volatile bool _eof, _primed, _started, _finished;
         public bool Eof => _eof;
@@ -596,6 +605,10 @@ public sealed class FFPlayer
             _p.ErrorDataReceived += (s, e) => { };
             _p.BeginErrorReadLine();
 
+#if MAC
+            _dev = AudioDevice.Open(NBuf, BufBytes);
+            SetVolume(vol);
+#else
             var fmt = new WaveFormat { wFormatTag = 1, nChannels = 2, nSamplesPerSec = Rate, nAvgBytesPerSec = Rate * Bpf, nBlockAlign = Bpf, wBitsPerSample = 16, cbSize = 0 };
             if (waveOutOpen(out _hwo, -1, ref fmt, IntPtr.Zero, IntPtr.Zero, 0) != 0) { _hwo = IntPtr.Zero; _eof = true; _finished = true; return; }
             waveOutPause(_hwo);
@@ -610,10 +623,36 @@ public sealed class FFPlayer
                 waveOutPrepareHeader(_hwo, _hdr[i], HdrSize);
                 Marshal.WriteInt32(_hdr[i], FlagsOff, Marshal.ReadInt32(_hdr[i], FlagsOff) | WHDR_DONE);
             }
+#endif
             var ct = _cts.Token;
             _th = new Thread(() => Pump(ct)) { IsBackground = true, Name = "cutline-audio" };
             _th.Start();
         }
+
+#if MAC
+        int FreeBuffer() => _dev.FreeBuffer();
+        bool Queue(int idx, byte[] b, int n) { lock (_lk) return _dev.Write(idx, b, n); }
+        bool AllPlayed() => _dev.AllFree;
+#else
+        /// Index of a buffer that has been played (−1: none)
+        int FreeBuffer()
+        {
+            for (int i = 0; i < NBuf; i++) if ((Marshal.ReadInt32(_hdr[i], FlagsOff) & WHDR_DONE) != 0) return i;
+            return -1;
+        }
+        bool Queue(int idx, byte[] b, int n)
+        {
+            Marshal.Copy(b, 0, _data[idx], n);
+            Marshal.WriteInt32(_hdr[idx], 8, n);
+            Marshal.WriteInt32(_hdr[idx], FlagsOff, Marshal.ReadInt32(_hdr[idx], FlagsOff) & ~WHDR_DONE);
+            lock (_lk) return waveOutWrite(_hwo, _hdr[idx], HdrSize) == 0;
+        }
+        bool AllPlayed()
+        {
+            for (int i = 0; i < NBuf; i++) if ((Marshal.ReadInt32(_hdr[i], FlagsOff) & WHDR_DONE) == 0) return false;
+            return true;
+        }
+#endif
 
         void Pump(CancellationToken ct)
         {
@@ -624,20 +663,14 @@ public sealed class FFPlayer
             {
                 while (!ct.IsCancellationRequested)
                 {
-                    int idx = -1;
-                    for (int i = 0; i < NBuf; i++) if ((Marshal.ReadInt32(_hdr[i], FlagsOff) & WHDR_DONE) != 0) { idx = i; break; }
+                    int idx = FreeBuffer();
                     if (idx < 0) { Waits++; Thread.Sleep(5); continue; }
                     ReadExact(s, tmp, out int got);
                     ReadBytes += got;
                     if (got <= 0) break;
                     got -= got % Bpf;
                     ApplyGain(tmp, got);
-                    Marshal.Copy(tmp, 0, _data[idx], got);
-                    Marshal.WriteInt32(_hdr[idx], 8, got);
-                    Marshal.WriteInt32(_hdr[idx], FlagsOff, Marshal.ReadInt32(_hdr[idx], FlagsOff) & ~WHDR_DONE);
-                    int wr;
-                    lock (_lk) wr = waveOutWrite(_hwo, _hdr[idx], HdrSize);
-                    if (wr != 0) Waits += 1000;
+                    if (!Queue(idx, tmp, got)) Waits += 1000;
                     Written++;
                     if (++written >= 3) _primed = true;
                     if (got < BufBytes) break;
@@ -648,14 +681,19 @@ public sealed class FFPlayer
             // finished once all buffers have played
             while (!ct.IsCancellationRequested)
             {
-                bool all = true;
-                for (int i = 0; i < NBuf; i++) if ((Marshal.ReadInt32(_hdr[i], FlagsOff) & WHDR_DONE) == 0) all = false;
-                if (all) { _finished = true; break; }
+                if (AllPlayed()) { _finished = true; break; }
                 Thread.Sleep(20);
             }
         }
 
         readonly object _lk = new();
+#if MAC
+        public void Start() { lock (_lk) _dev.Resume(); _started = true; }
+        public void PauseOut() { lock (_lk) _dev.Pause(); }
+        public void Resume() { lock (_lk) _dev.Resume(); }
+        public void Kick() { lock (_lk) { _dev.Pause(); _dev.Resume(); } }
+        public double PlayedSeconds => _dev.Played;
+#else
         public void Start() { lock (_lk) { if (_hwo != IntPtr.Zero) waveOutRestart(_hwo); } _started = true; }
         public void PauseOut() { lock (_lk) { if (_hwo != IntPtr.Zero) waveOutPause(_hwo); } }
         public void Resume() { lock (_lk) { if (_hwo != IntPtr.Zero) waveOutRestart(_hwo); } }
@@ -671,6 +709,7 @@ public sealed class FFPlayer
                 return mt.cb / (double)(Rate * Bpf);
             }
         }
+#endif
 
         /// The volume is applied to the samples. waveOutSetVolume isn't used: on Windows it changes
         /// the app's slider in the volume mixer.
@@ -727,6 +766,9 @@ public sealed class FFPlayer
             _cts.Cancel();
             try { if (!_p.HasExited) _p.Kill(true); } catch { }
             try { _th?.Join(300); } catch { }
+#if MAC
+            _dev.Dispose();
+#else
             if (_hwo != IntPtr.Zero)
             {
                 waveOutReset(_hwo);
@@ -735,9 +777,11 @@ public sealed class FFPlayer
                 _hwo = IntPtr.Zero;
             }
             for (int i = 0; i < NBuf; i++) { if (_hdr[i] != IntPtr.Zero) Marshal.FreeHGlobal(_hdr[i]); if (_data[i] != IntPtr.Zero) Marshal.FreeHGlobal(_data[i]); _hdr[i] = _data[i] = IntPtr.Zero; }
+#endif
             try { _p.Dispose(); } catch { }
         }
 
+#if !MAC
         // ---- winmm
         static readonly int HdrSize = IntPtr.Size == 8 ? 48 : 32;
         static readonly int FlagsOff = IntPtr.Size == 8 ? 24 : 16;
@@ -759,5 +803,6 @@ public sealed class FFPlayer
         [DllImport("winmm.dll")] static extern int waveOutReset(IntPtr hwo);
         [DllImport("winmm.dll")] static extern int waveOutClose(IntPtr hwo);
         [DllImport("winmm.dll")] static extern int waveOutGetPosition(IntPtr hwo, ref MmTime mt, int size);
+#endif
     }
 }

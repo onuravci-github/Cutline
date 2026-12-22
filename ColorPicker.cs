@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Media.Effects;
 
 namespace VideoEditor;
 
@@ -29,9 +30,9 @@ public class ColorPickerPopup
 
         // saturation / value square
         _hueFill = new Rectangle();
-        var white = new Rectangle { Fill = new LinearGradientBrush(Colors.White, Color.FromArgb(0, 255, 255, 255), 0) };
-        var black = new Rectangle { Fill = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Colors.Black, 90) };
-        _svMark = new Ellipse { Width = 14, Height = 14, Stroke = Brushes.White, StrokeThickness = 2, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 4, ShadowDepth = 0, Opacity = 0.8 } };
+        var white = new Rectangle { Fill = new LinearGradientBrush(Colors.White, Color.FromArgb(0, 255, 255, 255), 0).AsBrush() };
+        var black = new Rectangle { Fill = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Colors.Black, 90).AsBrush() };
+        _svMark = new Ellipse { Width = 14, Height = 14, Stroke = Brushes.White, StrokeThickness = 2, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 0, Opacity = 0.8 } };
         _sv = new Grid { Width = SW, Height = SH, Cursor = Cursors.Cross, ClipToBounds = true, Children = { _hueFill, white, black, _svMark } };
         _sv.MouseLeftButtonDown += (s, e) => { _sv.CaptureMouse(); SvAt(e.GetPosition(_sv)); };
         _sv.MouseMove += (s, e) => { if (_sv.IsMouseCaptured) SvAt(e.GetPosition(_sv)); };
@@ -41,7 +42,7 @@ public class ColorPickerPopup
         var rainbow = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
         for (int i = 0; i <= 6; i++) rainbow.GradientStops.Add(new GradientStop(FromHsv(i * 60 % 360, 1, 1), i / 6.0));
         _hueMark = new Border { Width = 6, Height = HH + 4, CornerRadius = new CornerRadius(3), BorderBrush = Brushes.White, BorderThickness = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, -2, 0, -2), IsHitTestVisible = false };
-        _hue = new Grid { Width = SW, Height = HH, Cursor = Cursors.Hand, Margin = new Thickness(0, 12, 0, 0), Children = { new Border { CornerRadius = new CornerRadius(7), Background = rainbow }, _hueMark } };
+        _hue = new Grid { Width = SW, Height = HH, Cursor = Cursors.Hand, Margin = new Thickness(0, 12, 0, 0), Children = { new Border { CornerRadius = new CornerRadius(7), Background = rainbow.AsBrush() }, _hueMark } };
         _hue.MouseLeftButtonDown += (s, e) => { _hue.CaptureMouse(); HueAt(e.GetPosition(_hue)); };
         _hue.MouseMove += (s, e) => { if (_hue.IsMouseCaptured) HueAt(e.GetPosition(_hue)); };
         _hue.MouseLeftButtonUp += (s, e) => _hue.ReleaseMouseCapture();
@@ -65,7 +66,7 @@ public class ColorPickerPopup
             {
                 Background = (Brush)Application.Current.FindResource("Bg2"), BorderBrush = (Brush)Application.Current.FindResource("Bg4"), BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10), Padding = new Thickness(12), Child = body,
-                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 6, Opacity = 0.5 },
+                Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 6, Opacity = 0.5 },
             },
         };
         Refresh(false);
@@ -92,7 +93,7 @@ public class ColorPickerPopup
         try
         {
             var t = _hex.Text.Trim(); if (!t.StartsWith("#")) t = "#" + t;
-            var c = (Color)ColorConverter.ConvertFromString(t); c.A = 255;
+            var c = (Color)ColorConverter.ConvertFromString(t); c = Rgb(c.R, c.G, c.B);
             (_h, _s, _v) = ToHsv(c);
             Refresh(true);
         }

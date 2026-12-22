@@ -257,7 +257,7 @@ public static class StyleStore
 }
 
 /// Outlined / filled vector text (FormattedText geometry)
-public class OutlinedText : FrameworkElement
+public class OutlinedText : DrawnElement
 {
     public string Text = "";
     public FontFamily Family = new("Segoe UI");
@@ -280,6 +280,9 @@ public class OutlinedText : FrameworkElement
         ft.TextAlignment = Align;
         double pad = Stroke != null ? StrokeThickness : 0;
         _g = ft.BuildGeometry(new Point(pad, pad));
+#if MAC
+        _ft = ft; _at = new Point(pad, pad);
+#endif
         _g.Freeze();
         _sz = new Size(w + 2 * pad, ft.Height + 2 * pad);
     }
@@ -292,7 +295,15 @@ public class OutlinedText : FrameworkElement
         if (Stroke != null && StrokeThickness > 0)
             dc.DrawGeometry(null, new Pen(Stroke, StrokeThickness * 2) { LineJoin = PenLineJoin.Round }, _g);
         dc.DrawGeometry(Fill, null, _g);
+#if MAC
+        ColorEmoji.DrawOver(dc, _ft, Text ?? "", _at);
     }
+    FormattedText _ft; Point _at;
+    /// What is painted (selection frame in the preview)
+    public Rect ContentBox { get { if (_g == null) Build(); return Stroke != null && StrokeThickness > 0 ? _g.GetRenderBounds(new Pen(Stroke, StrokeThickness * 2)) : _g.Bounds; } }
+#else
+    }
+#endif
 }
 
 public static class OverlayRenderer
@@ -312,12 +323,7 @@ public static class OverlayRenderer
         if (ImgCache.TryGetValue(path, out var c)) return c;
         try
         {
-            var bi = new BitmapImage();
-            bi.BeginInit();
-            bi.CacheOption = BitmapCacheOption.OnLoad;
-            bi.StreamSource = new MemoryStream(File.ReadAllBytes(path));
-            bi.EndInit();
-            bi.Freeze();
+            var bi = Picture(File.ReadAllBytes(path));
             ImgCache[path] = bi;
             return bi;
         }
@@ -366,7 +372,7 @@ public static class OverlayRenderer
         var img = new Image { Source = L.Frame, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
         // UX round 2: layer color (same math as eq in export)
-        if (L.HasColor && ColorEffect.Available) img.Effect = new ColorEffect { Brightness = L.Bright, Contrast = L.Contrast, Saturation = L.Sat, Gamma = L.Gamma };
+        if (L.HasColor && ColorEffect.Available) SetColorEffect(img, new ColorEffect { Brightness = L.Bright, Contrast = L.Contrast, Saturation = L.Sat, Gamma = L.Gamma });
         return Masked(L.HasCrop ? CroppedContent(img, L, Math.Max(1, L.VW0), Math.Max(1, L.VH0), bw, bh) : img, L, bw, bh, B(Color.FromRgb(0x10, 0x11, 0x14)));
     }
 
@@ -407,7 +413,7 @@ public static class OverlayRenderer
         Geometry Unit(string data)
         {
             var g0 = Geometry.Parse(data).Clone();
-            g0.Transform = new MatrixTransform(iw, 0, 0, ih, x0, y0);
+            g0.Transform = new MatrixTransform(new Matrix(iw, 0, 0, ih, x0, y0));
             return g0;
         }
         Geometry Poly(IEnumerable<Point> pts)
@@ -418,7 +424,7 @@ public static class OverlayRenderer
                 bool first = true;
                 foreach (var p in pts) { if (first) { c.BeginFigure(p, true, true); first = false; } else c.LineTo(p, true, true); }
             }
-            sg.Transform = new MatrixTransform(iw, 0, 0, ih, x0, y0);
+            sg.Transform = new MatrixTransform(new Matrix(iw, 0, 0, ih, x0, y0));
             return sg;
         }
         double rr = Math.Max(0, corner * Math.Min(w, h) / 2 - d);
@@ -448,7 +454,7 @@ public static class OverlayRenderer
         var c = g.Clone();
         var tg = new TransformGroup();
         if (g.Transform != null && !g.Transform.Value.IsIdentity) tg.Children.Add(g.Transform);
-        tg.Children.Add(new ScaleTransform(L.MaskScale, L.MaskScale, w / 2, h / 2));
+        tg.Children.Add(new MatrixTransform(new Matrix(L.MaskScale, 0, 0, L.MaskScale, w / 2 * (1 - L.MaskScale), h / 2 * (1 - L.MaskScale))));   // around the box center
         tg.Children.Add(new TranslateTransform(L.MaskX * w, L.MaskY * h));
         c.Transform = tg;
         c.Freeze();
@@ -517,7 +523,7 @@ public static class OverlayRenderer
     {
         var inner = (Grid)outer.Children[0];
         double bw = inner.Width, bh = inner.Height;
-        inner.OpacityMask = HasMask(L) ? new DrawingBrush(MaskDrawing(L, bw, bh)) { Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, bw, bh) } : null;
+        inner.OpacityMask = HasMask(L) ? new DrawingBrush(MaskDrawing(L, bw, bh)) { Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, bw, bh) }.AsBrush() : null;
         while (outer.Children.Count > 1) outer.Children.RemoveAt(1);
         if (L.BorderW > 0.2)
             outer.Children.Add(new Path { Data = BorderGeo(L, bw, bh), Stroke = B(L.BorderColor), StrokeThickness = L.BorderW * ((L.Mask ?? "none") == "none" ? 1 : L.MaskScale), StrokeLineJoin = PenLineJoin.Round, ClipToBounds = false });
@@ -664,7 +670,7 @@ public static class OverlayRenderer
                     {
                         Background = B(L.C1), BorderBrush = Brushes.White, BorderThickness = new Thickness(8), CornerRadius = new CornerRadius(24),
                         Padding = new Thickness(42, 14, 42, 20), Child = OT(L.Text, L.Font, 86, txt),
-                        RenderTransform = new RotateTransform(-4), RenderTransformOrigin = new Point(0.5, 0.5), Effect = Sh(30, 10, 0.5),
+                        RenderTransform = new RotateTransform(-4), RenderTransformOrigin = Centre, Effect = Sh(30, 10, 0.5),
                     };
                     return new Grid { Margin = new Thickness(30), Children = { b } };
                 }
@@ -708,7 +714,7 @@ public static class OverlayRenderer
             case "gradient":
                 {
                     var lg = new LinearGradientBrush(L.C1, L.C2, 90); lg.Freeze();
-                    var t = OT(L.Text, L.Font, 130, lg, txt, 7);
+                    var t = OT(L.Text, L.Font, 130, lg.AsBrush(), txt, 7);
                     t.Effect = Sh(20, 10, 0.6);
                     return new Grid { Margin = new Thickness(20), Children = { t } };
                 }
@@ -739,7 +745,7 @@ public static class OverlayRenderer
                     var hl = new Border
                     {
                         Background = B(L.C1), CornerRadius = new CornerRadius(6), Height = 46, VerticalAlignment = VerticalAlignment.Bottom,
-                        Margin = new Thickness(-22, 0, -22, 6), RenderTransform = new SkewTransform(-12, -0.8), RenderTransformOrigin = new Point(0.5, 0.5),
+                        Margin = new Thickness(-22, 0, -22, 6), RenderTransform = new SkewTransform(-12, -0.8), RenderTransformOrigin = Centre,
                     };
                     return new Grid { Margin = new Thickness(36, 10, 36, 10), Children = { hl, OT(L.Text, L.Font, 90, txt) } };
                 }
@@ -758,7 +764,7 @@ public static class OverlayRenderer
                     double ro = Math.Max(190, t.DesiredSize.Width * 0.62), ri = ro * 0.84;
                     var star = new Path { Data = Star(16, ro, ri, 0.82), Fill = B(L.C1), Stroke = B(L.C2), StrokeThickness = 8, StrokeLineJoin = PenLineJoin.Round, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                     t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center;
-                    t.RenderTransform = new RotateTransform(-8); t.RenderTransformOrigin = new Point(0.5, 0.5);
+                    t.RenderTransform = new RotateTransform(-8); t.RenderTransformOrigin = Centre;
                     return new Grid { Margin = new Thickness(10), Children = { star, t }, Effect = Sh(20, 8, 0.45) };
                 }
             case "location":
@@ -805,7 +811,7 @@ public static class OverlayRenderer
                 {
                     var lg = new LinearGradientBrush(L.C1, L.C2, 45); lg.Freeze();
                     var ic = new Grid { Width = 86, Height = 86, VerticalAlignment = VerticalAlignment.Center };
-                    ic.Children.Add(new Ellipse { Fill = lg });
+                    ic.Children.Add(new Ellipse { Fill = lg.AsBrush() });
                     ic.Children.Add(new TextBlock { Text = "\uE77B", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 40, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
                     var t = OT(L.Text, L.Font, 54, txt, al: TextAlignment.Left); t.Margin = new Thickness(18, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center;
                     return new StackPanel { Orientation = Orientation.Horizontal, Children = { ic, t }, Effect = Sh(24, 4, 0.75) };
@@ -817,7 +823,7 @@ public static class OverlayRenderer
                     stripes.GradientStops.Add(new GradientStop(L.C2, 0.5)); stripes.GradientStops.Add(new GradientStop(L.C2, 1));
                     stripes.Freeze();
                     var mid = new Border { Background = B(L.C1), Padding = new Thickness(46, 6, 46, 10), Child = OT(Spaced(Up(L.Text)), L.Font, 84, txt) };
-                    return new StackPanel { Children = { new Border { Height = 24, Background = stripes }, mid, new Border { Height = 24, Background = stripes } }, Effect = Sh(24, 8, 0.5) };
+                    return new StackPanel { Children = { new Border { Height = 24, Background = stripes.AsBrush() }, mid, new Border { Height = 24, Background = stripes.AsBrush() } }, Effect = Sh(24, 8, 0.5) };
                 }
             case "two_lines":
                 {
@@ -843,7 +849,7 @@ public static class OverlayRenderer
                     var tag = new Path { Data = geo, Fill = B(L.C1) };
                     t.HorizontalAlignment = HorizontalAlignment.Left; t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(100, 0, 0, 0);
                     var g = new Grid { Width = w + 70, Height = h, Children = { tag, t } };
-                    return new Grid { Margin = new Thickness(30), Children = { g }, RenderTransform = new RotateTransform(-6), RenderTransformOrigin = new Point(0.5, 0.5), Effect = Sh(24, 8, 0.5) };
+                    return new Grid { Margin = new Thickness(30), Children = { g }, RenderTransform = new RotateTransform(-6), RenderTransformOrigin = Centre, Effect = Sh(24, 8, 0.5) };
                 }
             case "comment":
                 {
@@ -909,7 +915,7 @@ public static class OverlayRenderer
         el.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var ds = el.DesiredSize;
         double k = DesignK(W, H) * L.Scale * sc;
-        el.RenderTransformOrigin = new Point(0.5, 0.5);
+        el.RenderTransformOrigin = Centre;
         var tg = new TransformGroup();
         tg.Children.Add(new ScaleTransform(k, k));
         tg.Children.Add(new RotateTransform(L.Rotation));

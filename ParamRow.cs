@@ -34,9 +34,19 @@ public class ParamRow : Grid
 
     public double Value { get => _v; set => Set(value, false); }
 
-    protected override void OnInitialized(EventArgs e)
+#if MAC
+    // the parts are made when the properties are set: at the end of the XAML element, or when code adds the row to a panel
+    bool _xaml;
+    public override void BeginInit() { _xaml = true; base.BeginInit(); }
+    protected override void OnInitialized() { base.OnInitialized(); Build(); }
+    protected override void OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs c) { base.OnPropertyChanged(c); if (c.Property == ParentProperty && !_xaml && Parent != null) Build(); }
+#else
+    protected override void OnInitialized(EventArgs e) { base.OnInitialized(e); Build(); }
+#endif
+
+    void Build()
     {
-        base.OnInitialized(e);
+        if (_s != null) return;
         Margin = new Thickness(0, 0, 0, 10);
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -68,7 +78,9 @@ public class ParamRow : Grid
 
         SetColumn(_t, 1);
         SetRow(_s, 1); SetColumnSpan(_s, 2);
+        _sync = true;   // Avalonia moves the slider into its range at this point: not a change by the user
         Children.Add(_l); Children.Add(_t); Children.Add(_s);
+        _sync = false;
         Set(Default, false);
     }
 

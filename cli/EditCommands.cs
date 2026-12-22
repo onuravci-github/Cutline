@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using VideoEditor;
 using static CutlineCli.P;
+using System.Windows.Media;
 
 namespace CutlineCli;
 
@@ -91,7 +92,7 @@ static partial class Program
     static string TypeName(Type t)
     {
         t = Nullable.GetUnderlyingType(t) ?? t;
-        return t == typeof(double) ? "number" : t == typeof(int) ? "integer" : t == typeof(bool) ? "true/false" : t == typeof(string) ? "text" : t == typeof(System.Windows.Media.Color) ? "color (#RRGGBB)" : t.IsEnum ? string.Join("/", Enum.GetNames(t)) : t.IsGenericType ? "list (JSON array)" : "object (JSON)";
+        return t == typeof(double) ? "number" : t == typeof(int) ? "integer" : t == typeof(bool) ? "true/false" : t == typeof(string) ? "text" : t == typeof(Color) ? "color (#RRGGBB)" : t.IsEnum ? string.Join("/", Enum.GetNames(t)) : t.IsGenericType ? "list (JSON array)" : "object (JSON)";
     }
 
     static Task<int> UndoCmd(Args a)

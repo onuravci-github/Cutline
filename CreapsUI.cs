@@ -10,9 +10,11 @@ namespace VideoEditor;
 /// "Buy me a coffee" button (hidden while CreapsLinks.CoffeeEnabled is false).
 public partial class MainWindow
 {
+#if !MAC
     bool _hubBusy;
     int _hubPct = -1;
     Button _hubBtn;   // the Hub button on the settings page that is shown now (updated live while installing)
+#endif
 
 #if LOCAL_TESTS
     /// tests: show the coffee button even while it is switched off
@@ -24,6 +26,7 @@ public partial class MainWindow
     UIElement CreapsRow()
     {
         var wp = new WrapPanel { Orientation = Orientation.Horizontal };
+#if !MAC   // Creaps Hub is a Windows program
         _hubBtn = new Button { Height = 30, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(0, 0, 8, 6), ToolTip = Loc.T("creaps.hub_tip") };
         UpdateHubButton();
         _hubBtn.Click += (o, a) =>
@@ -33,6 +36,7 @@ public partial class MainWindow
             else InstallHub();
         };
         wp.Children.Add(_hubBtn);
+#endif
 
         var mail = new Button { Height = 30, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(0, 0, 8, 6), Content = GlyphText("\uE715", Loc.T("creaps.feedback"), null), ToolTip = Loc.F("creaps.feedback_tip", CreapsLinks.FeedbackAddress) };
         mail.Click += (o, a) => SendFeedback();
@@ -52,6 +56,7 @@ public partial class MainWindow
         return sp;
     }
 
+#if !MAC
     void UpdateHubButton()
     {
         if (_hubBtn == null) return;
@@ -84,13 +89,19 @@ public partial class MainWindow
         else { Updates.Log("hub install failed: " + err); Toast(Loc.T("creaps.hub_failed")); }
     }
 
+#endif
+
     void SendFeedback()
     {
         string ver = Updates.CurrentVersion;
+#if MAC
+        MacNative.Open(CreapsLinks.FeedbackMailto("Cutline", ver, Loc.IsTr).Replace(Uri.EscapeDataString("Windows:   " + CreapsLinks.WindowsText()), Uri.EscapeDataString("macOS:     " + Environment.OSVersion.Version)));
+#else
         bool ok = CreapsLinks.HasMailApp()
             ? CreapsLinks.OpenUrl(CreapsLinks.FeedbackMailto("Cutline", ver, Loc.IsTr))
             : CreapsLinks.OpenUrl(CreapsLinks.FeedbackGmailUrl("Cutline", ver, Loc.IsTr));
         if (!ok) Toast(Loc.F("creaps.feedback_failed", CreapsLinks.FeedbackAddress));
+#endif
     }
 
     /// small warm pill: cup glyph + "Buy me a coffee"; opens CreapsLinks.CoffeeUrl

@@ -87,10 +87,13 @@ public partial class MainWindow : Window
         InitTimelineSplitter();
         PreviewBorder.PreviewMouseLeftButtonDown += EyedropperClick;
         // color adjustment on the video's container (VideoHost): transition frames (TransitionsUI) are drawn with the same adjustment, as in export (consistency-8/9)
-        if (ColorEffect.Available) { _fx = new ColorEffect(); VideoHost.Effect = _fx; }
+        if (ColorEffect.Available) { _fx = new ColorEffect(); SetColorEffect(VideoHost, _fx); }
         GpuInfo.Text = Loc.T("main.gpu_info");
         if (!FF.Available) _ = EnsureFfmpeg(false);
         Loaded += (s, e) => { if (_shotDir == null) _ = Updates.AutoCheck(this); };   // installed copies only, at most once a day   // if ffmpeg is missing it is downloaded to the shared folder without asking
+#if MAC
+        InitMac();
+#endif
         RefreshAll();
         UpdateExportNote();
 
@@ -118,7 +121,9 @@ public partial class MainWindow : Window
         BtnClose.Click += (s, e) => Close();
         StateChanged += (s, e) =>
         {
+#if !MAC
             Root.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
+#endif
             BtnMax.Content = WindowState == WindowState.Maximized ? "" : "";
         };
         Closing += (s, e) => { if (HoldClose(e)) return; _exCts?.Cancel(); _bgCts?.Cancel(); Player.Close(); _mp3.Close(); };
@@ -201,7 +206,7 @@ public partial class MainWindow : Window
         TglLink.Unchecked += (s, e) => SetLayersFollow(false);
         TL.ViewChanged += SyncScroll;
         TL.UserZoomed += () => _fitMode = false;
-        TL.ContextRequested += ShowTimelineMenu;
+        TL.RulerContext += ShowTimelineMenu;
         TL.SizeChanged += (s, e) => { if (_fitMode) TL.Fit(); };
         TLScroll.ValueChanged += (s, e) => { if (_sync) return; TL.Scroll = e.NewValue; TL.ClampView(); TL.Refresh(); };
         ZoomSlider.ValueChanged += (s, e) =>
@@ -275,8 +280,8 @@ public partial class MainWindow : Window
         ChkCopy.Checked += (s, e) => UpdateExportNote(); ChkCopy.Unchecked += (s, e) => UpdateExportNote();
         BtnExCancel.Click += (s, e) => _exCts?.Cancel();
         BtnExClose.Click += (s, e) => ExportOverlay.Visibility = Visibility.Collapsed;
-        BtnExOpen.Click += (s, e) => { if (_exOut != null) Process.Start("explorer.exe", $"/select,\"{_exOut}\""); };
-        BtnExPlay.Click += (s, e) => { if (_exOut != null) Process.Start(new ProcessStartInfo(_exOut) { UseShellExecute = true }); };
+        BtnExOpen.Click += (s, e) => { if (_exOut != null) ShowInFolder(_exOut); };
+        BtnExPlay.Click += (s, e) => { if (_exOut != null) OpenFileOrUrl(_exOut); };
 
         DlgOk.Click += (s, e) => CloseDialog(1);
         DlgAlt.Click += (s, e) => CloseDialog(2);
@@ -1137,7 +1142,7 @@ public partial class MainWindow : Window
         TLScroll.LargeChange = vs * 0.9;
         TLScroll.SmallChange = vs * 0.1;
         TLScroll.Value = TL.Scroll;
-        TLScroll.Visibility = TLScroll.Maximum > 1e-6 ? Visibility.Visible : Visibility.Hidden;
+        ((FrameworkElement)TLScroll).Visibility = TLScroll.Maximum > 1e-6 ? Visibility.Visible : Visibility.Hidden;
         double min = TL.MinPps, max = TL.MaxPps;
         ZoomSlider.Value = max > min * 1.001 ? Math.Clamp(100 * Math.Log(TL.Pps / min) / Math.Log(max / min), 0, 100) : 0;
         _sync = false;
@@ -1278,7 +1283,11 @@ public partial class MainWindow : Window
             if (_fc != FcKind.None) EndFrameCrop(true); else EndCropEdit();
             e.Handled = true; return;
         }
+#if MAC
+        var act = _menuAct ?? KeyMap.Match(key, mods);   // from the menu bar
+#else
         var act = KeyMap.Match(key, mods);
+#endif
         if (act == null) return;
         // these work without an open video too
         switch (act)
@@ -1381,7 +1390,12 @@ public partial class MainWindow : Window
 
     ExportOpts CurrentOpts() => new()
     {
-        Format = TagOf(CbFormat), Codec = TagOf(CbCodec), Gpu = TagOf(CbEncoder) == "gpu",
+        Format = TagOf(CbFormat), Codec = TagOf(CbCodec),
+#if MAC
+        Gpu = TagOf(CbEncoder) == "gpu" && MacFF.Gpu(TagOf(CbCodec)),
+#else
+        Gpu = TagOf(CbEncoder) == "gpu",
+#endif
         Cq = (int)Math.Round(PCq.Value),
         Height = int.TryParse(TagOf(CbRes), out var h) ? h : 0,
         Fps = double.TryParse(TagOf(CbFps), out var f) ? f : 0,
@@ -1519,7 +1533,7 @@ public partial class MainWindow : Window
             sizeTip = Loc.F("main.ex.size_tip", (int)w, (int)h, fps, kbps / 1000);
             // rough time estimate: megapixel-frames processed per second (GPU NVENC ~250, CPU x264 ~45, x265 ~15, SVT-AV1 ~20); layers, transitions and subtitles slow it down
             double thr = o.Gpu ? 250 : eo.Codec switch { "hevc" => 15, "av1" => 20, _ => 45 };
-            double load = 1 + (_layers.Count(LayerShown) > 0 ? 0.35 : 0) + (MultiClip && _clips.Skip(1).Any(c => !Transitions.IsNone(c.TransKind)) ? 0.25 : 0) + (_subs.Count > 0 && _subBurn ? 0.15 : 0) + (_fxKey != "none" ? 0.2 : 0);
+            double load = 1 + (_layers.Count(LayerShown) > 0 ? 0.35 : 0) + (MultiClip && _clips.Skip(1).Any(c => !VideoEditor.Transitions.IsNone(c.TransKind)) ? 0.25 : 0) + (_subs.Count > 0 && _subBurn ? 0.15 : 0) + (_fxKey != "none" ? 0.2 : 0);
             etaSec = 3 + dur * fps * (w * h / 1e6) / thr * load;
         }
         etaTip = Loc.T(aiOn ? "main.ex.eta_tip_ai" : "main.ex.eta_tip");
@@ -1576,7 +1590,7 @@ public partial class MainWindow : Window
                 ExDetail.Text = Loc.T("main.ex.ai_cut");
                 _aiCutMasks = await AiService.PrepareCuts(_layers, m => Dispatcher.BeginInvoke(() => ExDetail.Text = m), ct);
             }
-            if (!eo.Copy && eo.Format != "mp3" && es.Stabilize)
+            if (!eo.Copy && eo.Format != "mp3" && es.Stabilize && FF.CanStabilize)
             {
                 ExDetail.Text = Loc.T("main.ex.stab");
                 trDir ??= Path.Combine(FF.TempDir, "tr_" + Guid.NewGuid().ToString("N"));
@@ -1594,7 +1608,7 @@ public partial class MainWindow : Window
                 trDir = Path.Combine(FF.TempDir, "tr_" + Guid.NewGuid().ToString("N"));
                 // transitions from raw frames at the main video's own (unrotated) size: FF overlays them BEFORE transform, LUT, effect, color, AI and
                 // crop (consistency-8; same with smart 9:16 and the canvas with edges)
-                es.Trans = await Transitions.PrepareForExport(_src, _info, es, _info.Width, _info.Height, trDir, m => Dispatcher.BeginInvoke(() => ExDetail.Text = m), ct);
+                es.Trans = await VideoEditor.Transitions.PrepareForExport(_src, _info, es, _info.Width, _info.Height, trDir, m => Dispatcher.BeginInvoke(() => ExDetail.Text = m), ct);
             }
             if (eo.Copy)
             {
@@ -1603,7 +1617,7 @@ public partial class MainWindow : Window
             }
             else if (eo.Ai && eo.Format != "mp3" && (FF.HasEsrgan || FF.HasRife))
             {
-                if (es.LayerCount > 0) { ExDetail.Text = Loc.T("main.ex.layers"); await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background); ct.ThrowIfCancellationRequested(); es.Overlays = RenderOverlaysForExport(out ovDir); }
+                if (es.LayerCount > 0) { ExDetail.Text = Loc.T("main.ex.layers"); await Dispatcher.Yield(DispatcherPriority.Background); ct.ThrowIfCancellationRequested(); es.Overlays = RenderOverlaysForExport(out ovDir); }
                 encLabel = Loc.T("main.ex.enc_label_ai");
                 ExTitle.Text = Loc.T("main.ex.exporting_exp");
                 r = await FF.ExportAi(_src, _info, es, eo, outPath, eo.Gpu, prog, st => Dispatcher.BeginInvoke(() => { encLabel = st; ExDetail.Text = st; }), ct);
@@ -1612,7 +1626,7 @@ public partial class MainWindow : Window
             {
                 // for MP3 too: audio of videos on upper tracks (tracks-19 / audio-11); nothing is drawn
                 // keyframed layers are now a single PNG + ffmpeg expression (consistency-13): prep is instant; draw text first, check for cancel
-                if (es.LayerCount > 0) { ExDetail.Text = Loc.T("main.ex.layers"); await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background); ct.ThrowIfCancellationRequested(); es.Overlays = RenderOverlaysForExport(out ovDir, eo.Format == "mp3"); }
+                if (es.LayerCount > 0) { ExDetail.Text = Loc.T("main.ex.layers"); await Dispatcher.Yield(DispatcherPriority.Background); ct.ThrowIfCancellationRequested(); es.Overlays = RenderOverlaysForExport(out ovDir, eo.Format == "mp3"); }
                 var args = FF.BuildExport(_src, _info, es, eo, outPath, eo.Gpu, out var outDur, out encLabel);
                 r = await FF.Run(args, outDur, prog, ct);
                 if (r.code > 0 && eo.Gpu && !ct.IsCancellationRequested && FF.LooksLikeGpuFail(r.err))
@@ -1643,7 +1657,7 @@ public partial class MainWindow : Window
         {
             ShowExDone(new FileInfo(outPath).Length, sw.Elapsed.TotalSeconds, encLabel);
             BtnExOpen.Visibility = BtnExPlay.Visibility = Visibility.Visible;
-            if (AppSettings.Cur.OpenFolderAfterExport) try { Process.Start("explorer.exe", $"/select,\"{outPath}\""); } catch { }
+            if (AppSettings.Cur.OpenFolderAfterExport) try { ShowInFolder(outPath); } catch { }
             // the user is in another window (long exports): notification outside Cutline; inside, the export panel shows it
             else if (_shotDir == null && (!IsActive || WindowState == WindowState.Minimized)) _ = ExportToast.ShowFor(outPath);
         }

@@ -289,7 +289,7 @@ public static class SubIO
         var ths = new List<System.Threading.Thread>();
         for (int k = 0; k < nt; k++)
         {
-            var th = new System.Threading.Thread(() =>
+            ths.Add(DrawOnThread(() =>
             {
                 try
                 {
@@ -302,11 +302,7 @@ public static class SubIO
                     }
                 }
                 catch (Exception ex) { err = ex; }
-            });
-            th.SetApartmentState(System.Threading.ApartmentState.STA);
-            th.IsBackground = true;
-            th.Start();
-            ths.Add(th);
+            }));
         }
         foreach (var th in ths) th.Join();
         if (err != null) throw err;
@@ -334,7 +330,7 @@ public static class SubIO
 }
 
 /// Draws a subtitle at the video's pixel size. Preview and export use the same class.
-public class SubVisual : FrameworkElement
+public class SubVisual : DrawnElement
 {
     static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
     public SubStyle St = new();
@@ -487,6 +483,7 @@ public class SubVisual : FrameworkElement
     }
 }
 
+#if !MAC   // the Mac version (Apple Color Emoji) is in Mac\Text.cs
 /// Draws Segoe UI Emoji's COLR/CPAL layers in color with WPF GlyphRun (WPF cannot render color fonts itself).
 public static class ColorEmoji
 {
@@ -574,3 +571,4 @@ public static class ColorEmoji
         }
     }
 }
+#endif

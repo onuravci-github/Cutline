@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using System.Windows.Controls.Primitives;
 using Path = System.IO.Path;
 
 namespace VideoEditor;
@@ -47,8 +48,12 @@ public partial class MainWindow
     {
         // Esc / Cancel: close is cancelled, nothing is lost
         int r = await AskChoice(Loc.T("project.ask_save_title"), Loc.T("project.ask_save_text"), Loc.T("common.save"), Loc.T("project.quit_without_saving"), Loc.T("common.cancel"));
+#if MAC
+        if (r == 0 || (r == 1 && !await SaveProject(false))) { Updates.Reopen = false; return; }
+#else
         if (r == 0) return;
         if (r == 1 && !await SaveProject(false)) return;
+#endif
         _closeOk = true;
         TryDelete(AutoFile);
         Close();
@@ -67,7 +72,7 @@ public partial class MainWindow
             Denoise = _denoise, Normalize = _normalize, Duck = _duck, Stabilize = _stabilize, Lut = _lut,
             Ai = _ai?.Any == true || _ai?.Orbit?.Count > 0 ? _ai : null,
             Media = _media.Select(m => m.Path).ToList(),
-            Trans = _clips.Select((c, i) => (c, i)).Where(x => x.i > 0 && !Transitions.IsNone(x.c.TransKind)).Select(x => new TransDto { At = x.i, Kind = x.c.TransKind, Dur = x.c.TransDur }).ToList(),
+            Trans = _clips.Select((c, i) => (c, i)).Where(x => x.i > 0 && !VideoEditor.Transitions.IsNone(x.c.TransKind)).Select(x => new TransDto { At = x.i, Kind = x.c.TransKind, Dur = x.c.TransDur }).ToList(),
             G = new Look { Bright = _g.Bright, Contrast = _g.Contrast, Sat = _g.Sat, Gamma = _g.Gamma, Speed = _g.Speed, Volume = _g.Volume },
             Rot = _rot, FlipH = ChkFlipH.IsChecked == true, FlipV = ChkFlipV.IsChecked == true, Mute = ChkMute.IsChecked == true,
             FadeIn = PFadeIn.Value, FadeOut = PFadeOut.Value,
@@ -143,6 +148,7 @@ public partial class MainWindow
         try { p = JsonSerializer.Deserialize<ProjectFile>(File.ReadAllText(path), ProjJson); }
         catch (Exception ex) { await Ask(Loc.T("project.open_failed"), ex.Message, Loc.T("common.ok"), null); return; }
         if (p == null || p.Clips.Count == 0) { await Ask(Loc.T("project.open_failed"), Loc.T("project.no_video_in_file"), Loc.T("common.ok"), null); return; }
+        ProjectPaths.Relocate(p, path);
 
         // ask for missing files
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -150,7 +156,7 @@ public partial class MainWindow
         {
             if (string.IsNullOrEmpty(f) || File.Exists(f)) return f;
             if (map.TryGetValue(f, out var m)) return m;
-            var d = new OpenFileDialog { Title = Loc.F("project.missing_title", what, Path.GetFileName(f)), FileName = Path.GetFileName(f) };
+            var d = new OpenFileDialog { Title = Loc.F("project.missing_title", what, ProjectPaths.FileName(f)), FileName = ProjectPaths.FileName(f) };
             string r = d.ShowDialog(this) == true ? d.FileName : null;
             map[f] = r;
             return r;
@@ -199,7 +205,7 @@ public partial class MainWindow
             {
                 var c = new ClipRef { Path = p.Clips[i], Info = inf, Off = _clips[^1].End };
                 var tr = p.Trans?.FirstOrDefault(x => x.At == i);
-                if (tr != null) { c.TransKind = Transitions.Norm(tr.Kind); c.TransDur = tr.Dur > 0 ? tr.Dur : 0.8; }
+                if (tr != null) { c.TransKind = VideoEditor.Transitions.Norm(tr.Kind); c.TransDur = tr.Dur > 0 ? tr.Dur : 0.8; }
                 segOff.Add((o2, o2 + dur, c.Off - o2, c.Dur));
                 nowClips.Add((i, c.Off, c.Dur));
                 _clips.Add(c);
@@ -295,6 +301,9 @@ public partial class MainWindow
             _subs.Add(c);
         }
         if (lostSubs > 0) notes.Add(Loc.F("project.lost_subs", lostSubs));
+#if MAC
+        if (p.Stabilize && !FF.CanStabilize) notes.Add(Loc.T("mac.no_stabilize"));
+#endif
         if (notes.Count > 0) _linkNote = string.Join(" · ", notes);
         // project without a style (created with the CLI): the CLI's default style (Headless: new SubStyle()); previously the last choice on this
         // computer was kept and the app's output differed from the CLI's (IP8)
@@ -441,7 +450,7 @@ public partial class MainWindow
     // ================================================================ menu
     void ShowProjectMenu()
     {
-        var m = new ContextMenu { PlacementTarget = BtnProject, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var m = new ContextMenu { PlacementTarget = BtnProject, Placement = PlacementMode.Bottom };
         MenuItem It(string h, string g, Action a, bool en = true) { var i = new MenuItem { Header = h, InputGestureText = g, IsEnabled = en }; i.Click += (s, e) => a(); return i; }
         m.Items.Add(It(Loc.T("project.new"), "Ctrl+N", () => _ = NewProject()));
         m.Items.Add(It(Loc.T("project.open_menu"), "Ctrl+Shift+O", PickProject));
@@ -479,7 +488,7 @@ public partial class MainWindow
         {
             var dir = _projPath != null ? Path.GetDirectoryName(_projPath) : ProjDir;
             Directory.CreateDirectory(dir);
-            Process.Start("explorer.exe", $"\"{dir}\"");
+            OpenFolder(dir);
         }));
         m.IsOpen = true;
     }

@@ -25,6 +25,13 @@ the repo's `App\` folder if built from source with `Build.cmd`. This file (`AGEN
 | Templates | `%APPDATA%\Creaps\Cutline\Templates\*.cutline-template` (migrated from an old install: legacy `*.kesit-sablon` files are still read) |
 | AI cache | `%LOCALAPPDATA%\Creaps\Cutline\ai\` |
 
+**On a Mac** the same commands and project files work; only the places differ: CLI `/Applications/Cutline.app/Contents/Resources/cutline-cli`,
+app `open -a Cutline <project.cutline>`, ffmpeg in `Cutline.app/Contents/Helpers`, settings and templates in
+`~/Library/Application Support/Creaps/Cutline/`, cache in `~/Library/Caches/Creaps.Cutline/`, projects in `~/Documents/Cutline Projects/`.
+Not in the Mac version: AI upscaling / frame interpolation and stabilization (a project that uses stabilization exports without it, with a note).
+A project from another computer (Windows ↔ Mac): copy its folder with the videos; the files are found next to the project, in the same subfolders and
+up to two folders up.
+
 Below, `cutline-cli` means `<Cutline>\cutline-cli.exe` (it is not on PATH; call it by full path).
 Full command list: `cutline-cli help`; details and examples for one command: `cutline-cli help <command>`.
 Legacy `.kesit` projects and `.kesit-sablon` templates also open; new projects are saved as `.cutline`.
@@ -346,6 +353,9 @@ Crop an upper video / image: `cutline-cli layer-set "$P" 1 --crop 0.2,0,0.2,0`.
   grouping), `ProjectTemplate` (templates), `ProjectHistory` (backups). Headless open/export: `Headless.cs`.
 - Build: `Build.cmd` (double-click). The app and the CLI land in the `App\` folder, ffmpeg and the AI tools are copied
   from `deps\`; a running exe is renamed to `.old`. Log: `build.log`. Installer: `Package.cmd` → `Dist\Cutline-0.0.1-Setup.exe`.
+- **Mac version** (`Mac\`, read `Mac\README.md`): compiles the same `*.cs` files through a small WPF bridge, so every change counts for both systems.
+  After changing `MainWindow.xaml` run `python Mac\tools\xaml2axaml.py`; after changing a style in `App.xaml` change `Mac\App.axaml` too. Then build both:
+  `dotnet build Mac\Cutline.Mac.csproj -c Release -o <folder>` (works on Windows).
 - Manually: `dotnet build Cutline.csproj -c Release -o <folder>` and `dotnet build cli\CutlineCli.csproj -c Release -o <another folder>`.
   `-p:NoTests=true` builds without test code (Setup builds this way).
 - Data and language overrides: `CREAPS_DATA_DIR=<folder>` sends all settings and data to that folder (nothing is migrated),

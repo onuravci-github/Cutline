@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
+using System.Windows.Threading;
 using Path = System.IO.Path;
 
 namespace VideoEditor;
@@ -50,7 +51,7 @@ public partial class MainWindow
         if (_layers.Any(l => l.AiCut && LayerShown(l))) r.Add(Loc.T("cons.item.person_cut"));
         if (_ai?.Any == true && (_ai.Bg != "none" || _ai.Glow || _ai.Orbit?.Count > 0)) r.Add(Loc.T("cons.item.person_fx"));
         if (_ai?.Reframe == true) r.Add(Loc.T("cons.item.reframe"));
-        if (_stabilize) r.Add(Loc.T("cons.item.stabilize"));
+        if (_stabilize && FF.CanStabilize) r.Add(Loc.T("cons.item.stabilize"));
         if (_normalize) r.Add(Loc.T("cons.item.normalize"));
         return r;
     }
@@ -105,14 +106,14 @@ public partial class MainWindow
         if (es.LayerCount > 0)
         {
             log(Loc.T("cons.log.layers"));
-            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            await Dispatcher.Yield(DispatcherPriority.Background);
             es.Overlays = RenderOverlaysForExport(out var ovDir); dirs.Add(ovDir);
         }
         if (es.HasTransitions)
         {
             log(Loc.T("cons.log.trans"));
             var trDir = Path.Combine(FF.TempDir, "ow_" + Guid.NewGuid().ToString("N")); dirs.Add(trDir);
-            es.Trans = await Transitions.PrepareForExport(_src, _info, es, _info.Width, _info.Height, trDir, m => Dispatcher.BeginInvoke(() => log(m)), ct, o0, o1);
+            es.Trans = await VideoEditor.Transitions.PrepareForExport(_src, _info, es, _info.Width, _info.Height, trDir, m => Dispatcher.BeginInvoke(() => log(m)), ct, o0, o1);
         }
         var w = es.Window(o0, o1);
         if (BurnSubs(new ExportOpts()))

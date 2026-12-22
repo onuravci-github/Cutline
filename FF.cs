@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Windows.Media.Imaging;
+using System.Windows.Media;
 
 namespace VideoEditor;
 
@@ -36,9 +37,21 @@ public static class FF
     /// GPU (NVDEC) decoding only for heavy formats and with an extended frame pool.
     /// H.264 always on the CPU: with reference-frame-heavy files NVDEC reports "No decoder surfaces left" and produces broken frames.
     public static bool UseHwDecode(MediaInfo mi) =>
+#if MAC
+        // not AV1: Macs before the M3 can't decode it, and with VideoToolbox ffmpeg doesn't fall back to its (fast) software decoder
+        mi != null && mi.VCodec is "hevc" or "vp9" && (double)mi.Width * mi.Height > 2_200_000;
+#else
         mi != null && mi.VCodec is "hevc" or "av1" or "vp9" && (double)mi.Width * mi.Height > 2_200_000;
+#endif
 
+#if MAC
+    public static readonly string[] HwDecodeArgs = OperatingSystem.IsMacOS() ? new[] { "-hwaccel", "videotoolbox" } : Array.Empty<string>();
+    /// Stabilization needs ffmpeg's vidstab filters; the build in the Mac package doesn't have them
+    public static bool CanStabilize => MacFF.HasFilter("vidstabtransform");
+#else
     public static readonly string[] HwDecodeArgs = { "-hwaccel", "cuda", "-extra_hw_frames", "24" };
+    public const bool CanStabilize = true;
+#endif
 
     static ProcessStartInfo Psi(string exe, IEnumerable<string> args)
     {
@@ -160,6 +173,9 @@ public static class FF
     public static bool LooksLikeGpuFail(string err)
     {
         var e = err.ToLowerInvariant();
+#if MAC
+        if (e.Contains("videotoolbox") || e.Contains("error while opening encoder")) return true;
+#endif
         return e.Contains("nvenc") || e.Contains("cuda") || e.Contains("nvcuda") || e.Contains("no capable devices")
                || e.Contains("openencodesession") || e.Contains("cannot load") || e.Contains("hwaccel");
     }
@@ -180,16 +196,7 @@ public static class FF
             ct.ThrowIfCancellationRequested();
             var files = Directory.GetFiles(dir, "*.jpg").OrderBy(f => f).ToList();
             var list = new List<BitmapSource>();
-            foreach (var f in files)
-            {
-                var bi = new BitmapImage();
-                bi.BeginInit();
-                bi.CacheOption = BitmapCacheOption.OnLoad;
-                bi.StreamSource = new MemoryStream(File.ReadAllBytes(f));
-                bi.EndInit();
-                bi.Freeze();
-                list.Add(bi);
-            }
+            foreach (var f in files) list.Add(Picture(File.ReadAllBytes(f)));
             if (list.Count > 0) interval = dur / list.Count;
             return (list, interval);
         }
@@ -255,7 +262,12 @@ public static class FF
             var a = new List<string> { "-y", "-hide_banner", "-nostats", "-loglevel", "error", "-progress", "pipe:1" };
 
             a.AddRange(new[] { "-i", input, "-map", "0:v:0", "-map", "0:a:0?", "-vf", "scale='if(gte(iw,ih),min(1920,iw),-2)':'if(gte(iw,ih),-2,min(1920,ih))':flags=lanczos,format=yuv420p" });
+#if MAC
+            if (gpu && !MacFF.Gpu("h264")) continue;
+            if (gpu) { a.AddRange(MacFF.Encoder("h264", 19, 0, 12000)); a.AddRange(new[] { "-g", "12", "-bf", "0" }); }
+#else
             if (gpu) a.AddRange(new[] { "-c:v", "h264_nvenc", "-preset", "p3", "-cq", "19", "-g", "12", "-bf", "0" });
+#endif
             else a.AddRange(new[] { "-c:v", "libx264", "-preset", "ultrafast", "-crf", "19", "-g", "12", "-bf", "0" });
             a.AddRange(ColorTags(mi));
             a.AddRange(new[] { "-c:a", "aac", "-b:a", "128k", tmp });
@@ -304,7 +316,7 @@ public static class FF
 
     /// Reads one pixel's color from the video frame at that moment (with rotation, LUT, effect and color applied; same order as export).
     /// e.G: the current segment's color settings. x, y: in the rotated full frame.
-    public static async Task<System.Windows.Media.Color?> PickColor(string input, double t, EditState e, int x, int y)
+    public static async Task<Color?> PickColor(string input, double t, EditState e, int x, int y)
     {
         var vf = new List<string>();
         AddTransform(vf, e);
@@ -327,7 +339,7 @@ public static class FF
         int n = 0, r;
         while (n < 3 && (r = await p.StandardOutput.BaseStream.ReadAsync(buf, n, 3 - n)) > 0) n += r;
         await p.WaitForExitAsync();
-        return n == 3 ? System.Windows.Media.Color.FromRgb(buf[0], buf[1], buf[2]) : null;
+        return n == 3 ? Color.FromRgb(buf[0], buf[1], buf[2]) : null;
     }
 
     static void AddEq(List<string> vf, Look l)
@@ -980,7 +992,7 @@ public static class FF
         if (wantV) { a.Add("-map"); a.Add("[vout]"); }
         if (aLabel != null) { a.Add("-map"); a.Add("[aout]"); }
 
-        encName = wantV ? AddVideoEncoder(a, o, gpu) : "";
+        encName = wantV ? AddVideoEncoder(a, o, gpu, VideoKbps(o, e.CanvasW > 0 ? e.CanvasW : e.CropW > 0 ? e.CropW : info.Width, e.CanvasH > 0 ? e.CanvasH : e.CropH > 0 ? e.CropH : info.Height, o.Fps > 0 ? o.Fps : info.Fps, Complexity(info))) : "";
         if (aLabel != null)
         {
             if (audioOnly) a.AddRange(new[] { "-c:a", "libmp3lame", "-b:a", o.AudioKbps + "k" });
@@ -991,9 +1003,18 @@ public static class FF
         return a;
     }
 
-    /// Video encoder arguments (CQ or constant bitrate)
-    public static string AddVideoEncoder(List<string> a, ExportOpts o, bool gpu)
+    /// Video encoder arguments (CQ or constant bitrate). kbps: estimate for this picture (only for Macs whose encoder has no constant quality)
+    public static string AddVideoEncoder(List<string> a, ExportOpts o, bool gpu, double kbps = 0)
     {
+#if MAC
+        if (gpu && MacFF.Gpu(o.Codec))
+        {
+            a.AddRange(MacFF.Encoder(o.Codec, o.Cq, o.Mbps, kbps));
+            if (o.Codec == "hevc" && o.Format != "mkv") a.AddRange(new[] { "-tag:v", "hvc1" });
+            return o.Codec + "_videotoolbox" + (o.Mbps > 0 ? $" · {o.Mbps:0.#} Mbps" : $" · CQ {o.Cq}");
+        }
+        gpu = false;
+#endif
         string cq = o.Cq.ToString(Inv);
         bool br = o.Mbps > 0;
         string b = F(o.Mbps) + "M", mx = F(o.Mbps * 1.5) + "M", buf = F(o.Mbps * 2) + "M";
@@ -1039,14 +1060,23 @@ public static class FF
     public static double VideoKbps(ExportOpts o, int w, int h, double fps, double complexity = 1)
     {
         if (o.Mbps > 0) return o.Mbps * 1000;
-        double bpp = BaseBpp.GetValueOrDefault(o.Codec, 0.1) * Math.Pow(2, (23 - o.Cq) / 6.0) * complexity;
+        double bpp = BaseBpp.GetValueOrDefault(o.Codec ?? "h264", 0.1) * Math.Pow(2, (23 - o.Cq) / 6.0) * complexity;
         return (double)w * h * 30 * Math.Pow(Math.Max(1, fps) / 30, 0.6) * bpp / 1000;
     }
 
     // ---------------------------------------------------------------- AI tools
+#if MAC
+    const string ExeExt = "";   // not in the Mac package yet; the export window hides them when they are missing
+#else
+    const string ExeExt = ".exe";
+#endif
+#if MAC
+    public static string AiDir => new[] { Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "ai")), Path.Combine(AppContext.BaseDirectory, "ai") } is var d && Directory.Exists(d[0]) ? d[0] : d[1];
+#else
     public static string AiDir => Path.Combine(AppContext.BaseDirectory, "ai");
-    public static string EsrganExe => Path.Combine(AiDir, "realesrgan", "realesrgan-ncnn-vulkan.exe");
-    public static string RifeExe => Path.Combine(AiDir, "rife", "rife-ncnn-vulkan.exe");
+#endif
+    public static string EsrganExe => Path.Combine(AiDir, "realesrgan", "realesrgan-ncnn-vulkan" + ExeExt);
+    public static string RifeExe => Path.Combine(AiDir, "rife", "rife-ncnn-vulkan" + ExeExt);
     public static bool HasEsrgan => File.Exists(EsrganExe);
     public static bool HasRife => File.Exists(RifeExe);
 
@@ -1252,7 +1282,7 @@ public static class FF
             vf.Add($"scale={tw}:{th}:flags=lanczos:out_range=tv");
             vf.Add("format=yuv420p");
             fa.AddRange(new[] { "-vf", string.Join(",", vf) });
-            string en = AddVideoEncoder(fa, eo, gpu);
+            string en = AddVideoEncoder(fa, eo, gpu, VideoKbps(eo, tw, th, fps));
             fa.AddRange(new[] { "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709" });
             fa.AddRange(new[] { "-c:a", "copy", "-shortest" });
             if (o.Format is "mp4" or "mov") fa.AddRange(new[] { "-movflags", "+faststart" });

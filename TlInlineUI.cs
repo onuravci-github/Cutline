@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Path = System.IO.Path;
 
 namespace VideoEditor;
@@ -12,7 +13,7 @@ namespace VideoEditor;
 /// DD2: small slider (the inline Speed / Volume in the timeline toolbar). Draws itself: track, fill, tick lines with tiny
 /// labels below, thumb. Value ↔ position mapping comes from outside (speed: log2, volume: linear). Snaps to ticks (Alt: off), double click = Reset.
 /// Mouse events go to methods taking Point + ModifierKeys (tests call them directly): PointerDown / PointerMove / PointerUp, WheelStep.
-public sealed class MiniSlider : FrameworkElement
+public sealed class MiniSlider : DrawnElement
 {
     public double Min, Max;                                  // position units
     public Func<double, double> ToPos = v => v, FromPos = p => p;
@@ -40,7 +41,6 @@ public sealed class MiniSlider : FrameworkElement
     static readonly Pen ThumbPen = Fr(new Pen(Fr(new SolidColorBrush(Color.FromRgb(0x7B, 0x6C, 0xFF))), 2));
     static readonly Pen MixedPen = Fr(new Pen(Fr(new SolidColorBrush(Color.FromRgb(0x8C, 0x93, 0xA0))), 1.5));
     static readonly Typeface Face = new("Segoe UI");
-    static T Fr<T>(T f) where T : Freezable { f.Freeze(); return f; }
 
     public MiniSlider() { Cursor = Cursors.Hand; Focusable = false; SnapsToDevicePixels = true; }
 
@@ -117,7 +117,7 @@ public sealed class MiniSlider : FrameworkElement
         e.Handled = true;
     }
     protected override void OnLostMouseCapture(MouseEventArgs e) { if (Dragging) { Dragging = false; InvalidateVisual(); Ended?.Invoke(Value ?? 0); } }
-    protected override void OnMouseWheel(MouseWheelEventArgs e) { e.Handled = true; WheelStep(e.Delta > 0 ? 1 : -1); }
+    protected override void OnMouseWheel(MouseWheelEventArgs e) { e.Handled = true; int n = WheelSteps(e.Delta); for (int i = Math.Abs(n); i > 0; i--) WheelStep(Math.Sign(n)); }
 
     protected override Size MeasureOverride(Size s) => new(double.IsInfinity(s.Width) ? 100 : s.Width, ShowLabels ? 30 : 18);
 
@@ -254,7 +254,7 @@ public partial class MainWindow
         foreach (var b in new FrameworkElement[] { BtnTlSplit, BtnReverse, BtnFreeze, TglCrop }) _tlTips[b] = b.ToolTip as string;
         BtnFreeze.Click -= FreezeClick; BtnFreeze.Click += FreezeClick;
         TlBar.SizeChanged += (s, e) => LayoutTlBar();
-        RangeTools.IsVisibleChanged += (s, e) => Dispatcher.BeginInvoke(LayoutTlBar, System.Windows.Threading.DispatcherPriority.Loaded);
+        RangeTools.IsVisibleChanged += (s, e) => Dispatcher.BeginInvoke(LayoutTlBar, DispatcherPriority.Loaded);
         UpdateTlInline();
     }
 

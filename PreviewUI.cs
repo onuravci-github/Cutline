@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Media.Effects;
 using Path = System.Windows.Shapes.Path;
 
 namespace VideoEditor;
@@ -389,10 +390,13 @@ public partial class MainWindow
             var segs = SelectedSegs();
             var v0 = (_segs[cs].View ?? new SegView()).Copy();
             if (mods.HasFlag(ModifierKeys.Shift))
-                SetSegsView(segs, SegsLabel(segs, Loc.T("prev.what.angle")), v => { v.Angle = SegView.NormAngle(Math.Round(v0.Angle) + Math.Sign(delta) * 5); return v; }, ("segangle", string.Join(",", segs)));
+            {
+                int n = WheelSteps(delta); if (n == 0) return true;
+                SetSegsView(segs, SegsLabel(segs, Loc.T("prev.what.angle")), v => { v.Angle = SegView.NormAngle(Math.Round(v0.Angle) + n * 5); return v; }, ("segangle", string.Join(",", segs)));
+            }
             else
             {
-                double z = Math.Clamp(v0.Zoom * (delta > 0 ? 1.06 : 1 / 1.06), 0.1, 5);
+                double z = Math.Clamp(v0.Zoom * Math.Pow(1.06, delta / 120.0), 0.1, 5);
                 var nv = v0.Copy(); nv.Zoom = z; KeepVisCenter(cs, v0, nv);
                 SetSegsView(segs, SegsLabel(segs, Loc.T("prev.what.scale")), v => { v.Zoom = nv.Zoom; v.X = nv.X; v.Y = nv.Y; return v; }, ("segzoom", string.Join(",", segs)));
             }
@@ -490,8 +494,8 @@ public partial class MainWindow
         if (blur)
         {
             // the video's visible region is enlarged to fill the canvas, blurred and darkened slightly
-            _canvasBlur.Fill = new VisualBrush(VideoCanvas) { Viewbox = vr, ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.UniformToFill, AlignmentX = AlignmentX.Center, AlignmentY = AlignmentY.Center };
-            _canvasBlur.Effect = new System.Windows.Media.Effects.BlurEffect { Radius = Math.Clamp(Math.Min(r.Width, r.Height) / 40, 4, 40) * 2.2, KernelType = System.Windows.Media.Effects.KernelType.Gaussian };
+            _canvasBlur.Fill = new VisualBrush(VideoCanvas) { Viewbox = vr, ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.UniformToFill, AlignmentX = AlignmentX.Center, AlignmentY = AlignmentY.Center }.AsBrush();
+            _canvasBlur.Effect = new BlurEffect { Radius = Math.Clamp(Math.Min(r.Width, r.Height) / 40, 4, 40) * 2.2, KernelType = KernelType.Gaussian };
             _canvasBlur.Opacity = 0.9;
         }
         else { _canvasBlur.Fill = Brushes.Black; _canvasBlur.Effect = null; _canvasBlur.Opacity = 1; }
@@ -542,7 +546,7 @@ public partial class MainWindow
         if (el.RenderSize.Width < 1 || el.RenderSize.Height < 1) return full;   // not laid out yet (next frame)
         try { r = TightBounds(el); } catch { return full; }
         if (r.IsEmpty || double.IsNaN(r.Width) || double.IsInfinity(r.Width) || r.Width < 1 || r.Height < 1) return full;
-        r.Intersect(full);
+        r = Rect.Intersect(r, full);
         if (r.IsEmpty || r.Width < 1 || r.Height < 1) return full;
         _contentBox[el] = r;
         return r;
@@ -555,7 +559,7 @@ public partial class MainWindow
         void Walk(Visual v)
         {
             var cb = VisualTreeHelper.GetContentBounds(v);
-            if (!cb.IsEmpty) acc.Union(v == root ? cb : v.TransformToAncestor(root).TransformBounds(cb));
+            if (!cb.IsEmpty) acc = Rect.Union(acc, v == root ? cb : v.TransformToAncestor(root).TransformBounds(cb));
             int n = VisualTreeHelper.GetChildrenCount(v);
             for (int i = 0; i < n; i++) if (VisualTreeHelper.GetChild(v, i) is Visual c) Walk(c);
         }
@@ -671,7 +675,7 @@ public partial class MainWindow
         {
             var fb = Rect.Empty;
             for (int i = 0; i < 4; i++) fb.Union(A(g.Corner(i)));
-            fb.Intersect(PvVisibleRect());
+            fb = Rect.Intersect(fb, PvVisibleRect());
             if (!fb.IsEmpty) PlaceFrameBar(fb, _handlesFor == 2, _selLayer);
         }
         else HideFrameBar();

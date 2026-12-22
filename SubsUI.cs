@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
+using System.Windows.Threading;
 using Path = System.IO.Path;
 
 namespace VideoEditor;
@@ -317,7 +318,8 @@ public partial class MainWindow
             VirtualizingPanel.SetIsVirtualizing(_subList, true);
             VirtualizingPanel.SetVirtualizationMode(_subList, VirtualizationMode.Recycling);
             ScrollViewer.SetCanContentScroll(_subList, true);
-            _subList.SelectionChanged += (s, e) => { if (!_subSync) SelectSub(_subList.SelectedIndex, true); };
+            var list = _subList;   // a list that was replaced by a new one no longer counts
+            list.SelectionChanged += (s, e) => { if (!_subSync && _subList == list) SelectSub(list.SelectedIndex, true); };
             // don't scroll the outer panel while following
             var wrap = new Border { Child = _subList };
             wrap.RequestBringIntoView += (s, e) => { if (_subNoBring) e.Handled = true; };
@@ -460,7 +462,7 @@ public partial class MainWindow
         {
             _subNoBring = true;
             SelectSub(cur, false);
-            Dispatcher.BeginInvoke(() => _subNoBring = false, System.Windows.Threading.DispatcherPriority.ContextIdle);
+            Dispatcher.BeginInvoke(() => _subNoBring = false, DispatcherPriority.ContextIdle);
         }
     }
 
@@ -500,14 +502,11 @@ public partial class MainWindow
         double off = _subOffset, tot = totOverride > 0 ? totOverride : OutTotal;
         int W = (int)Math.Round(OW), H = (int)Math.Round(OH);
         var tcs = new TaskCompletionSource<(string, int)>();
-        var th = new Thread(() =>
+        DrawOnThread(() =>
         {
             try { var l = SubIO.RenderForExport(cues, off, st, segs, g, tot, W, H, dir, out int y, prog); tcs.SetResult((l, y)); }
             catch (Exception ex) { tcs.SetException(ex); }
         });
-        th.SetApartmentState(ApartmentState.STA);
-        th.IsBackground = true;
-        th.Start();
         return tcs.Task;
     }
 }

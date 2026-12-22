@@ -314,7 +314,7 @@ public partial class MainWindow
         var bgB = new LinearGradientBrush(Color.FromRgb(0x3A, 0x42, 0x56), Color.FromRgb(0x1C, 0x20, 0x2B), 60);
         var b = new Border
         {
-            Height = h, Margin = new Thickness(3), CornerRadius = new CornerRadius(8), Background = bgB, Cursor = Cursors.Hand,
+            Height = h, Margin = new Thickness(3), CornerRadius = new CornerRadius(8), Background = bgB.AsBrush(), Cursor = Cursors.Hand,
             BorderThickness = new Thickness(1), BorderBrush = (Brush)FindResource("Line"), ClipToBounds = true,
             Child = new Grid { Children = { vb, lbl, plus } }, ToolTip = Loc.F("lib.tile_tip", name),
         };
@@ -402,11 +402,11 @@ public partial class MainWindow
             var c = _clips[ci];
             var info = new StackPanel();
             info.Children.Add(new TextBlock { Text = Loc.F("lib.trans_between", ci, ci + 1), FontWeight = FontWeights.SemiBold, FontSize = 12.5 });
-            info.Children.Add(new TextBlock { Text = Transitions.IsNone(c.TransKind) ? Loc.F("lib.trans_current", Transitions.Get(c.TransKind).Name) : Loc.F("lib.trans_current_dur", Transitions.Get(c.TransKind).Name, c.TransDur), Foreground = (Brush)FindResource("TextDim"), FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+            info.Children.Add(new TextBlock { Text = VideoEditor.Transitions.IsNone(c.TransKind) ? Loc.F("lib.trans_current", VideoEditor.Transitions.Get(c.TransKind).Name) : Loc.F("lib.trans_current_dur", VideoEditor.Transitions.Get(c.TransKind).Name, c.TransDur), Foreground = (Brush)FindResource("TextDim"), FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
             info.Children.Add(InfoLine(_selKind == SelKind.Seg && _sel >= 0 ? Loc.T("lib.boundary_seg") : ci == _transPin ? Loc.T("lib.boundary_pinned") : Loc.T("lib.boundary_nearest"), 11, new Thickness(0, 4, 0, 0),
                 Loc.T("lib.boundary_tip")));
             _transPage.Children.Add(LibCard(info));
-            _libTransDur = Transitions.IsNone(c.TransKind) ? _libTransDur : c.TransDur;
+            _libTransDur = VideoEditor.Transitions.IsNone(c.TransKind) ? _libTransDur : c.TransDur;
         }
         // duration
         _transPage.Children.Add(new TextBlock { Text = Loc.T("lib.duration"), Style = (Style)FindResource("SectionTitle"), Margin = new Thickness(2, 2, 0, 6) });
@@ -423,7 +423,7 @@ public partial class MainWindow
             {
                 _libTransDur = dv;
                 int t = TransTarget();
-                if (t >= 1 && !Transitions.IsNone(_clips[t].TransKind) && Math.Abs(_clips[t].TransDur - dv) > 1e-3) { PushUndo(Loc.T("lib.undo.trans_dur")); _clips[t].TransDur = dv; TransitionsChanged(_clips[t]); }
+                if (t >= 1 && !VideoEditor.Transitions.IsNone(_clips[t].TransKind) && Math.Abs(_clips[t].TransDur - dv) > 1e-3) { PushUndo(Loc.T("lib.undo.trans_dur")); _clips[t].TransDur = dv; TransitionsChanged(_clips[t]); }
             };
             dur.Children.Add(chip);
         }
@@ -431,8 +431,8 @@ public partial class MainWindow
         // tiles
         var grid = new UniformGrid { Columns = 2, Margin = new Thickness(-3, 0, -3, 8) };
         AutoCols(grid, 100);
-        string cur = ci >= 1 ? Transitions.Norm(_clips[ci].TransKind) : null;
-        foreach (var k in Transitions.All)
+        string cur = ci >= 1 ? VideoEditor.Transitions.Norm(_clips[ci].TransKind) : null;
+        foreach (var k in VideoEditor.Transitions.All)
         {
             var kind = k;
             var img = new Image { Stretch = Stretch.UniformToFill };
@@ -480,7 +480,7 @@ public partial class MainWindow
         {
             var all = new Button { Content = Loc.T("lib.remove_all_trans"), Height = 30, Margin = new Thickness(0, 2, 0, 8) };
             all.Click += (s, e) => ApplyTransitionAll("none");
-            all.IsEnabled = _clips.Skip(1).Any(c => !Transitions.IsNone(c.TransKind));
+            all.IsEnabled = _clips.Skip(1).Any(c => !VideoEditor.Transitions.IsNone(c.TransKind));
             _transPage.Children.Add(all);
         }
         // animated previews (with the frames on both sides of the boundary)
@@ -509,23 +509,23 @@ public partial class MainWindow
     {
         if (ci < 1 || ci >= _clips.Count) { Toast(Loc.T("lib.trans_need_two")); return; }
         var c = _clips[ci];
-        if (Transitions.Norm(c.TransKind) == Transitions.Norm(key) && (Transitions.IsNone(key) || Math.Abs(c.TransDur - _libTransDur) < 1e-3)) return;
-        PushUndo(Transitions.IsNone(key) ? Loc.T("lib.trans_removed") : Loc.F("lib.trans_set", Transitions.Get(key).Name));
+        if (VideoEditor.Transitions.Norm(c.TransKind) == VideoEditor.Transitions.Norm(key) && (VideoEditor.Transitions.IsNone(key) || Math.Abs(c.TransDur - _libTransDur) < 1e-3)) return;
+        PushUndo(VideoEditor.Transitions.IsNone(key) ? Loc.T("lib.trans_removed") : Loc.F("lib.trans_set", VideoEditor.Transitions.Get(key).Name));
         c.TransKind = key;
-        if (!Transitions.IsNone(key)) c.TransDur = _libTransDur;
+        if (!VideoEditor.Transitions.IsNone(key)) c.TransDur = _libTransDur;
         TransitionsChanged(c);
         if (_libTab == "trans") RefreshTransPage();
-        Toast(Transitions.IsNone(key) ? Loc.F("lib.trans_removed_between", ci, ci + 1) : Loc.F("lib.trans_set_between", Transitions.Get(key).Name, ci, ci + 1));
+        Toast(VideoEditor.Transitions.IsNone(key) ? Loc.F("lib.trans_removed_between", ci, ci + 1) : Loc.F("lib.trans_set_between", VideoEditor.Transitions.Get(key).Name, ci, ci + 1));
     }
 
     void ApplyTransitionAll(string key)
     {
         if (!MultiClip) return;
-        PushUndo(Transitions.IsNone(key) ? Loc.T("lib.undo.trans_removed_all") : Loc.F("lib.undo.trans_all", Transitions.Get(key).Name));
-        foreach (var c in _clips.Skip(1)) { c.TransKind = key; if (!Transitions.IsNone(key)) c.TransDur = _libTransDur; }
+        PushUndo(VideoEditor.Transitions.IsNone(key) ? Loc.T("lib.undo.trans_removed_all") : Loc.F("lib.undo.trans_all", VideoEditor.Transitions.Get(key).Name));
+        foreach (var c in _clips.Skip(1)) { c.TransKind = key; if (!VideoEditor.Transitions.IsNone(key)) c.TransDur = _libTransDur; }
         TransitionsChanged(_clips[1]);
         if (_libTab == "trans") RefreshTransPage();
-        Toast(Transitions.IsNone(key) ? Loc.T("lib.trans_removed_all") : Loc.F("lib.trans_all", Transitions.Get(key).Name));
+        Toast(VideoEditor.Transitions.IsNone(key) ? Loc.T("lib.trans_removed_all") : Loc.F("lib.trans_all", VideoEditor.Transitions.Get(key).Name));
     }
 
     /// Clip boundary nearest to this (source) time (clip index ≥ 1) and its distance (pixels)

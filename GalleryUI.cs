@@ -22,7 +22,7 @@ public partial class MainWindow
 
     void UpdateTransMarks()
     {
-        TL.TransMarks = MultiClip ? _clips.Select((c, i) => (c, i)).Skip(1).Select(x => (x.c.Off, x.i, Transitions.Norm(x.c.TransKind))).ToList() : null;
+        TL.TransMarks = MultiClip ? _clips.Select((c, i) => (c, i)).Skip(1).Select(x => (x.c.Off, x.i, VideoEditor.Transitions.Norm(x.c.TransKind))).ToList() : null;
         TL.Refresh();
     }
 
@@ -77,8 +77,8 @@ public partial class MainWindow
         var wrap = new WrapPanel();
         root.Children.Add(new ScrollViewer { Content = wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         _galTiles.Clear();
-        string cur = Transitions.Norm(c.TransKind);
-        foreach (var k in Transitions.All)
+        string cur = VideoEditor.Transitions.Norm(c.TransKind);
+        foreach (var k in VideoEditor.Transitions.All)
         {
             var kind = k;
             var img = new Image { Width = tw, Height = th, Stretch = Stretch.UniformToFill };
@@ -94,8 +94,8 @@ public partial class MainWindow
                 BorderThickness = new Thickness(2), BorderBrush = kind.Key == cur ? (Brush)FindResource("Accent") : Brushes.Transparent,
                 Background = kind.Key == cur ? (Brush)FindResource("Bg3") : Brushes.Transparent,
             };
-            tile.MouseEnter += (o, e) => { if (kind.Key != Transitions.Norm(c.TransKind)) tile.Background = (Brush)FindResource("Bg2"); };
-            tile.MouseLeave += (o, e) => { if (kind.Key != Transitions.Norm(c.TransKind)) tile.Background = Brushes.Transparent; };
+            tile.MouseEnter += (o, e) => { if (kind.Key != VideoEditor.Transitions.Norm(c.TransKind)) tile.Background = (Brush)FindResource("Bg2"); };
+            tile.MouseLeave += (o, e) => { if (kind.Key != VideoEditor.Transitions.Norm(c.TransKind)) tile.Background = Brushes.Transparent; };
             tile.MouseLeftButtonUp += (o, e) =>
             {
                 PushUndo(kind.Key == "none" ? Loc.T("lib.trans_removed") : Loc.F("lib.trans_set", kind.Name));
@@ -138,7 +138,7 @@ public partial class MainWindow
             var a = await Grab(ca.Path, Math.Max(0, ca.Dur - 0.15), w, h, ct);
             var b = await Grab(cb.Path, Math.Min(0.15, cb.Dur / 2), w, h, ct);
             if (a == null || b == null || ct.IsCancellationRequested) return;
-            var kinds = Transitions.All.Where(k => k.Key != "none").Select(k => k.Key).ToList();
+            var kinds = VideoEditor.Transitions.All.Where(k => k.Key != "none").Select(k => k.Key).ToList();
             const int n = 20;
             for (int t = 0; t < kinds.Count && t < _galTiles.Count; t++)
             {

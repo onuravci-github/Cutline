@@ -1,0 +1,9 @@
+#!/bin/sh
+# cutline-cli: the command line of Cutline (help: cutline-cli help). A link to this file works too:
+#   ln -s /Applications/Cutline.app/Contents/Resources/cutline-cli /usr/local/bin/cutline-cli
+p="$0"
+while [ -L "$p" ]; do
+  d=$(dirname "$p"); p=$(readlink "$p")
+  case "$p" in /*) ;; *) p="$d/$p" ;; esac
+done
+exec "$(cd "$(dirname "$p")/../MacOS" && pwd)/Cutline" --cli "$@"

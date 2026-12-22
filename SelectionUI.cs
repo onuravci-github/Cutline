@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using Microsoft.Win32;
+using System.Windows.Threading;
 using Path = System.IO.Path;
 
 namespace VideoEditor;
@@ -118,7 +119,7 @@ public partial class MainWindow
         TL.TrackStateOf = t => Tracks.Get(_tracks, t);
         // vertical scrolling: wheel request and the ruler staying on top
         // UX round 1: the wheel scrolls one track; scrolling always snaps to a track boundary (the top track is never half under the ruler)
-        TL.VScroll += d => ScrollTimelineLanes(d < 0 ? 1 : -1);
+        TL.VScroll += d => { int n = WheelSteps((int)d); for (int i = Math.Abs(n); i > 0; i--) ScrollTimelineLanes(n < 0 ? 1 : -1); };
         TLVScroll.ScrollChanged += (s, e) =>
         {
             if (Math.Abs(TL.ViewTop - e.VerticalOffset) > 0.01) { TL.ViewTop = e.VerticalOffset; TL.Refresh(); }
@@ -126,9 +127,9 @@ public partial class MainWindow
             double vb = e.VerticalOffset + e.ViewportHeight;
             if (Math.Abs(TL.ViewBottom - vb) > 0.01) { TL.ViewBottom = vb; TL.Refresh(); }
             if ((Math.Abs(e.VerticalChange) > 0.01 || Math.Abs(e.ExtentHeightChange) > 0.01 || Math.Abs(e.ViewportHeightChange) > 0.01) && !_dragTimer.IsEnabled && Mouse.LeftButton != MouseButtonState.Pressed)
-                Dispatcher.BeginInvoke(SnapTimelineScroll, System.Windows.Threading.DispatcherPriority.Background);
+                Dispatcher.BeginInvoke(SnapTimelineScroll, DispatcherPriority.Background);
         };
-        TLVScroll.PreviewMouseLeftButtonUp += (s, e) => Dispatcher.BeginInvoke(SnapTimelineScroll, System.Windows.Threading.DispatcherPriority.Background);
+        TLVScroll.PreviewMouseLeftButtonUp += (s, e) => Dispatcher.BeginInvoke(SnapTimelineScroll, DispatcherPriority.Background);
         // row heights are fitted to the visible area (Timeline.FitRows)
         TLVScroll.SizeChanged += (s, e) =>
         {
@@ -143,13 +144,18 @@ public partial class MainWindow
         {
             if (!e.HeightChanged || e.PreviousSize.Height <= 0) return;
             double dh = e.NewSize.Height - e.PreviousSize.Height;
-            Dispatcher.BeginInvoke(() => TLVScroll.ScrollToVerticalOffset(Math.Max(0, TLVScroll.VerticalOffset + dh)), System.Windows.Threading.DispatcherPriority.Loaded);
+            Dispatcher.BeginInvoke(() => TLVScroll.ScrollToVerticalOffset(Math.Max(0, TLVScroll.VerticalOffset + dh)), DispatcherPriority.Loaded);
         };
         // clicking the preview also takes keyboard focus from a text box (nle-10)
         PreviewBorder.Focusable = true; PreviewBorder.FocusVisualStyle = null;
         PreviewBorder.PreviewMouseDown += (s, e) => { if (Keyboard.FocusedElement is TextBox tb && !PreviewBorder.IsAncestorOf(tb)) PreviewBorder.Focus(); };
+#if MAC
+        PreviewBorder.Focusable = true;
+        // two-finger sideways movement scrolls the timeline horizontally (Timeline.OnMouseWheel)
+#else
         // touchpad horizontal movement (WM_MOUSEHWHEEL): scrolls the timeline horizontally
         SourceInitialized += (s, e) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(HWheelHook);
+#endif
     }
 
     /// Snaps vertical scrolling to the nearest track boundary
@@ -191,9 +197,10 @@ public partial class MainWindow
             else if (bot > off + vh - TL.BottomBlockH + 0.5) t = TL.ScrollStops().Append(max).Where(x => x >= bot - vh + TL.BottomBlockH - 0.5).DefaultIfEmpty(max).Min();
             t = Math.Clamp(t, 0, max);
             if (Math.Abs(t - off) > 0.5) TLVScroll.ScrollToVerticalOffset(t);
-        }, System.Windows.Threading.DispatcherPriority.Background);
+        }, DispatcherPriority.Background);
     }
 
+#if !MAC
     IntPtr HWheelHook(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled)
     {
         const int WM_MOUSEHWHEEL = 0x020E;
@@ -205,6 +212,7 @@ public partial class MainWindow
         }
         return IntPtr.Zero;
     }
+#endif
 
     // ================================================================ selection
     /// This kind was selected: the other kinds' selection is released (single visible selection)

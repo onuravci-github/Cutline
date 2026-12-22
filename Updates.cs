@@ -12,6 +12,7 @@ using Creaps.Updates;
 
 namespace VideoEditor;
 
+#if !MAC   // the Mac version of this class is Mac\MacUpdates.cs; the card below is shared
 /// In-app updates (CreapsInstaller\docs\INTEGRATION.md, section 6). The app only checks and asks;
 /// downloading, verifying and installing is done by CreapsSetup.exe. The CLI never calls this.
 public static class Updates
@@ -75,6 +76,7 @@ public static class Updates
         return ok;
     }
 }
+#endif
 
 /// "Cutline 0.0.2 is ready": What's new (release notes in the UI language), Update / Later / Skip this version.
 /// Same card as the export notification; never takes focus.
@@ -169,6 +171,9 @@ public sealed class UpdateToast : Window
         return Regex.Replace(string.Join("\n", lines).Trim(), @"\n{3,}", "\n\n");
     }
 
+#if MAC
+    void NoActivate() => FitToContent();
+#else
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
     [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
     const int GWL_EXSTYLE = -20, WS_EX_NOACTIVATE = 0x08000000, WS_EX_TOOLWINDOW = 0x80, WM_MOUSEACTIVATE = 0x21, MA_NOACTIVATE = 3;
@@ -183,6 +188,7 @@ public sealed class UpdateToast : Window
             return IntPtr.Zero;
         });
     }
+#endif
 
     void Place()
     {

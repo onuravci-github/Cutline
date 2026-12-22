@@ -47,6 +47,16 @@ public static class Loc
             }
         }
         catch { }
+#if MAC
+        // shortcuts in the texts: "Ctrl+Z" → "⌘Z", "Alt+click" → "⌥+click"
+        foreach (var k in d.Keys.ToList())
+        {
+            var v = d[k];
+            if (v.Contains("Ctrl") || v.Contains("Alt") || v.Contains("Shift"))
+                d[k] = System.Text.RegularExpressions.Regex.Replace(v, @"\b(Ctrl|Alt(?=\s*\+|:| basılı| is held)|Shift)\b(\+(?=(Shift\+)?[A-Z0-9←→]\b?))?", m => m.Groups[1].Value switch { "Ctrl" => "⌘", "Alt" => "⌥", _ => m.Groups[2].Success ? "⇧" : "Shift" });
+        }
+        if (!lang.StartsWith("mac.")) foreach (var (k, v) in Load("mac." + lang)) d[k] = v;   // Mac\Strings.mac.<lang>.txt on top
+#endif
         return d;
     }
 
@@ -68,7 +78,9 @@ public static class Loc
 }
 
 /// XAML: Text="{l:T menu.file}"
+#if !MAC
 [MarkupExtensionReturnType(typeof(string))]
+#endif
 public sealed class TExtension : MarkupExtension
 {
     public string Key { get; set; }

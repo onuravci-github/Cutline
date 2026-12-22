@@ -1,0 +1,384 @@
+// Self-tests of the Mac version; compiled only with -p:SelfTest=true.
+global using ButtonBase = Avalonia.Controls.Button;
+using System.IO;
+using System.Text;
+using Avalonia.Headless;
+using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using ContextMenu = System.Windows.Controls.ContextMenu;
+using Window = System.Windows.Window;
+using AInput = Avalonia.Input;
+using ABitmap = Avalonia.Media.Imaging.Bitmap;
+
+namespace VideoEditor
+{
+    public static class MacTests
+    {
+        public static AInput.PointerPressedEventArgs PressArgs(Control c, AInput.MouseButton b = AInput.MouseButton.Left) => new(c, new AInput.Pointer(1, AInput.PointerType.Mouse, true), c, default, 0,
+            new AInput.PointerPointProperties(b == AInput.MouseButton.Left ? AInput.RawInputModifiers.LeftMouseButton : AInput.RawInputModifiers.RightMouseButton, b == AInput.MouseButton.Left ? AInput.PointerUpdateKind.LeftButtonPressed : AInput.PointerUpdateKind.RightButtonPressed), 0);
+        static readonly List<string> Bad = new(); static int _n;
+        static void Check(string what, bool ok, string got = "") { _n++; Console.WriteLine((ok ? "ok    " : "FAIL  ") + what + (ok ? "" : "   got: " + got)); if (!ok) Bad.Add(what); }
+
+        /// <summary>"Cutline --selftest": the bridge and the Mac parts, without a window.</summary>
+        public static int Run()
+        {
+            try { Pictures(); Engine(); Paths(); } catch (Exception e) { Check("no exception", false, e.ToString()); }
+            Console.WriteLine($"{_n - Bad.Count} of {_n} passed");
+            return Bad.Count == 0 ? 0 : 1;
+        }
+
+        static void Pictures()
+        {
+            var wb = new WriteableBitmap(4, 2, 96, 96, PixelFormats.Bgr32, null);
+            var buf = Enumerable.Repeat((byte)200, 32).ToArray(); wb.WritePixels(new Int32Rect(0, 0, 4, 2), buf, 16, 0);
+            var back = new byte[32]; wb.CopyPixels(back, 16, 0);
+            Check("player picture: pixels written and read back", back[0] == 200 && back[29] == 200, string.Join(",", back));
+        }
+
+        static void Engine()
+        {
+            foreach (var l in new[] { "en", "tr" }) { Loc.Init(l); Check($"texts ({l}): settings and shortcuts", Loc.T("settings.general.lang_auto").Contains("macOS") && Loc.T("main.undo_tip").Contains("⌘Z") && Loc.T("mac.menu.file") != "mac.menu.file", Loc.T("main.undo_tip")); }
+            Loc.Init("tr"); Check("Turkish \"Alt\" (lower) stays a word", Loc.T("overlay.tpl.lower_third") == "Alt bant" && Loc.T("sel.nudge_nothing").Contains("⌥←"), Loc.T("sel.nudge_nothing"));
+            Check("Retina screen: its size is in points already", SystemParameters.Units(new PixelRect(1440, 0, 1440, 900), 2, true) == new Rect(1440, 0, 1440, 900) && SystemParameters.Units(new PixelRect(0, 0, 2880, 1800), 2, false).Width == 1440);
+            Check("cache and data in different folders", AppPaths.Cache != AppPaths.Data);
+            Check("shortcuts shown the Mac way", KeyMap.Pretty("Ctrl+Shift+Z") == "⌘⇧Z", KeyMap.Pretty("Ctrl+Shift+Z"));
+            Check("⌘H and ⌘M are left to macOS", KeyMap.Actions.All(a => a.Default is not ("Ctrl+H" or "Ctrl+M" or "Ctrl+Q")));
+            foreach (var (f, glyph) in new[] { ("Segoe UI", 'ş'), ("Segoe UI Black", 'İ'), ("Segoe UI Semibold", 'ğ'), ("Segoe UI Light", 'ı'), ("Segoe MDL2 Assets", '\uE768') })
+                Check("own font for " + f, new Avalonia.Media.Typeface(new Avalonia.Media.FontFamily(f)).GlyphTypeface is { } g && g.FamilyName.StartsWith("Cutline") && g.CharacterToGlyphMap.TryGetGlyph(glyph, out var id) && id != 0, new Avalonia.Media.Typeface(new Avalonia.Media.FontFamily(f)).GlyphTypeface?.FamilyName ?? "none");
+            var q = MacFF.Encoder("h264", 20, 0, 8000); Check("VideoToolbox arguments", q.Contains("h264_videotoolbox") && MacFF.Quality(14) > MacFF.Quality(20) && MacFF.Quality(20) > MacFF.Quality(40), string.Join(" ", q));
+            Check("ffmpeg found", FF.Available, FF.FFmpeg ?? "none");
+            Console.WriteLine("… sound (native calls)");   // an error there ends the app without a message
+            // the sound clock: 6 buffers of 100 ms, played in real time
+            using var d = AudioDevice.Open(6, 19200); var b = new byte[19200]; int w = 0;
+            while (d.FreeBuffer() is >= 0 and var i && w < 6) { d.Write(i, b, b.Length); w++; }
+            Check("sound: all buffers taken", w == 6 && d.FreeBuffer() < 0, w.ToString());
+            Check("sound: stands still before the start", d.Played < 0.001, d.Played.ToString("0.000"));
+            var real = System.Diagnostics.Stopwatch.StartNew(); d.Resume(); Thread.Sleep(320); double t = d.Played; d.Pause(); Thread.Sleep(120); double t2 = d.Played;
+            Check("sound: runs in real time, stops when paused", t is > 0.12 and < 0.5 && t2 - t < 0.05, $"{t:0.000} {t2:0.000}");
+            d.Resume(); Thread.Sleep(700); Check("sound: finished", d.AllFree, d.Played.ToString("0.000"));
+            // the clock over a longer time (a clock counted at the device's rate instead of 48 kHz would be 8 % off) and after a gap
+            using var d2 = AudioDevice.Open(6, 19200); int given = 0; void Fill() { while (given < 25 && d2.FreeBuffer() is >= 0 and var i) { d2.Write(i, b, b.Length); given++; } }
+            Fill(); d2.Resume(); for (int i = 0; i < 100 && d2.Played < 0.2; i++) { Fill(); Thread.Sleep(5); }
+            double a0 = d2.Played; real.Restart(); while (real.Elapsed.TotalSeconds < 2) { Fill(); Thread.Sleep(5); }
+            double got = d2.Played - a0, was = real.Elapsed.TotalSeconds; Check("sound: clock keeps the right speed", Math.Abs(got / was - 1) < 0.04, $"{got:0.000} s in {was:0.000} s");
+            Thread.Sleep(900); given = 23; Fill(); double end = d2.Played; Thread.Sleep(80); double after = d2.Played;
+            Check("sound: a gap doesn't move the clock ahead", end is > 2.3 and < 2.56 && after < 2.72, $"{end:0.000} {after:0.000}");
+        }
+
+        /// <summary>A project from a Windows PC: its files are found around the project.</summary>
+        static void Paths()
+        {
+            var root = Directory.CreateTempSubdirectory("cutline-paths-").FullName;
+            try
+            {
+                var proj = Path.Combine(root, "job", "p.cutline"); Directory.CreateDirectory(Path.Combine(root, "job", "Frozen frames")); Directory.CreateDirectory(Path.Combine(root, "raw"));
+                foreach (var f in new[] { "job/a.mp4", "job/Frozen frames/x.png", "raw/şarkı.mp3", "other.mp4" }) File.WriteAllText(Path.Combine(root, f), "x");
+                string F(string w) => Path.GetRelativePath(root, ProjectPaths.Find(w, proj)).Replace('\\', '/');
+                Check("Windows path: next to the project", F(@"Q:\Videos\job\a.mp4") == "job/a.mp4", F(@"Q:\Videos\job\a.mp4"));
+                Check("Windows path: subfolder", F(@"Q:\Videos\job\Frozen frames\x.png") == "job/Frozen frames/x.png");
+                Check("Windows path: folder beside", F(@"Q:\Videos\raw\şarkı.mp3") == "raw/şarkı.mp3");
+                Check("a name alone far away is not taken", ProjectPaths.Find(@"Q:\x\other.mp4", proj) == @"Q:\x\other.mp4");
+                Check("file name of a Windows path", ProjectPaths.FileName(@"Q:\x\b c.mp4") == "b c.mp4");
+                var p = new ProjectFile { Clips = { @"Q:\Videos\job\a.mp4" }, Mp3 = @"Q:\Videos\raw\şarkı.mp3" }; Headless.Write(proj, p); p = Headless.Read(proj);
+                Check("whole project", File.Exists(p.Clips[0]) && File.Exists(p.Mp3), p.Clips[0]);
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
+        public static void Press(Control c) => c.RaiseEvent(PressArgs(c));
+    }
+
+    /// <summary>
+    /// "Cutline &lt;project&gt; --mactest=&lt;folder&gt;": the real window without a screen. Mouse, keys and drags come in like from macOS and go through the
+    /// whole bridge (the shared tests in Tests\ call the editor's methods directly). Writes pictures of every screen and mactest.txt.
+    /// </summary>
+    public partial class MainWindow
+    {
+        string _mt; readonly StringBuilder _mtLog = new(); int _mtBad, _mtAll;
+        void Ok(string what, bool ok, string got = "") { _mtAll++; if (!ok) _mtBad++; _mtLog.AppendLine((ok ? "ok    " : "FAIL  ") + what + (got.Length > 0 ? "   · " + got : "")); if (_mt != null) File.WriteAllText(Path.Combine(_mt, "mactest.txt"), _mtLog.ToString()); }
+
+        void Pic(string name)
+        {
+            if (_mt == null) return;
+            Root.UpdateLayout();
+            this.CaptureRenderedFrame()?.Save(Path.Combine(_mt, name + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        }
+        // without a screen tooltips lie inside the window and catch the mouse
+        void ToolTip_Off() => Avalonia.Controls.ToolTip.SetServiceEnabled(this, false);
+        static Task Wait(int ms = 120) => Task.Delay(ms);
+        Point At(Control c, double x = 0.5, double y = 0.5) => c.TranslatePoint(new Point(c.Bounds.Width * x, c.Bounds.Height * y), this);
+        async Task Click(Point p, AInput.MouseButton b = AInput.MouseButton.Left, AInput.RawInputModifiers m = 0) { this.MouseMove(p, m); this.MouseDown(p, b, m); this.MouseUp(p, b, m); await Wait(); }
+        Task Click(Control c) => Click(At(c));
+        async Task Drag(Point a, Point b, AInput.RawInputModifiers m = 0, AInput.MouseButton btn = AInput.MouseButton.Left)
+        {
+            this.MouseMove(a, m); this.MouseDown(a, btn, m); await Wait(30);
+            for (int i = 1; i <= 8; i++) { this.MouseMove(new Point(a.X + (b.X - a.X) * i / 8, a.Y + (b.Y - a.Y) * i / 8), m | AInput.RawInputModifiers.LeftMouseButton); await Wait(15); }
+            this.MouseUp(b, btn, m); await Wait();
+        }
+        /// <summary>A drag & drop waits inside the call that started it, like on macOS: the next step is set up before each one.</summary>
+        async Task DragDropItem(Point a, Point b)
+        {
+            var done = new TaskCompletionSource();
+            void Step(int i)
+            {
+                if (i <= 8) { var x = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(150) }; x.Tick += (_, _) => { x.Stop(); Step(i + 1); }; x.Start(); }
+                var p = new Point(a.X + (b.X - a.X) * i / 8, a.Y + (b.Y - a.Y) * i / 8);
+                if (i == 0) { this.MouseMove(a); this.MouseDown(a, AInput.MouseButton.Left); }
+                else if (i <= 8) this.MouseMove(p, AInput.RawInputModifiers.LeftMouseButton);
+                else { this.MouseUp(b, AInput.MouseButton.Left); done.TrySetResult(); }
+            }
+            Step(0);
+            await Task.WhenAny(done.Task, Wait(4000)); await Wait();
+        }
+        /// <summary>⌘ on a Mac; Control in the development preview.</summary>
+        static AInput.RawInputModifiers Cmd => OperatingSystem.IsMacOS() ? AInput.RawInputModifiers.Meta : AInput.RawInputModifiers.Control;
+        async Task Press(Key k, AInput.RawInputModifiers m = 0) { this.KeyPress(k, m, AInput.PhysicalKey.None, null); this.KeyRelease(k, m, AInput.PhysicalKey.None, null); await Wait(); }
+        Point Tl(double t, double y) => TL.TranslatePoint(new Point(TL.XOut(t), y), this);
+
+        async Task MacUiTest(string dir)
+        {
+            _mt = dir; Directory.CreateDirectory(dir);
+            try
+            {
+                for (int i = 0; i < 80 && (!_loaded || _clips.Count == 0); i++) await Wait(100);
+                Ok("project opened", _loaded && _clips.Count > 0, $"{_clips.Count} clips, {_layers.Count} layers");
+                await Wait(2500);
+                ToolTip_Off();
+                TL.Fit(); await Wait(200); Pic("01_main");
+                // two halves, so they can run at the same time: --mactest-part=input | screens
+                var part = App.MacTestPart;
+                if (part != "screens") await InputTests();
+                if (part != "input") await AllScreens();
+            }
+            catch (Exception e) { Ok("no exception", false, e.ToString()); }
+            var err = Path.Combine(AppPaths.Data, "error.log");
+            Ok("no unexpected errors logged", !File.Exists(err), File.Exists(err) ? File.ReadAllText(err)[..Math.Min(1500, (int)new FileInfo(err).Length)] : "");
+            _mtLog.AppendLine($"{_mtAll - _mtBad} of {_mtAll} passed");
+            File.WriteAllText(Path.Combine(dir, "mactest.txt"), _mtLog.ToString());
+            Console.WriteLine(_mtLog);
+            Environment.ExitCode = _mtBad == 0 ? 0 : 1;
+            _closeOk = true; Close();
+        }
+
+        async Task InputTests()
+        {
+            // ---- buttons, keys
+            await Click(BtnHelp); Ok("click: help opens", HelpOverlay.IsVisible); Pic("02_help");
+            await Click(BtnHelpClose); Ok("click: help closes", !HelpOverlay.IsVisible);
+            double pos0 = _pos;
+            await Click(BtnNextFrame); Ok("click: next frame", _pos > pos0 + 0.01, $"{pos0:0.###} → {_pos:0.###}");
+            await Press(Key.Right, AInput.RawInputModifiers.Shift); Ok("key: Shift+→ one second", Math.Abs(_pos - pos0 - FrameT - 1) < 0.1, $"{_pos:0.###}");
+            await Press(Key.Home); Ok("key: Home", _pos < 0.05, $"{_pos:0.###}");
+
+            // ---- playing: picture and sound clock run together
+            await Press(Key.Space); Ok("key: Space plays", _playing);
+            double p1 = 0; for (int i = 0; i < 40 && (p1 = OutNow) < 0.2; i++) await Wait(100);
+            var sw = System.Diagnostics.Stopwatch.StartNew(); await Wait(1000); double dt = OutNow - p1, real = sw.Elapsed.TotalSeconds;
+            Ok("plays in real time", Math.Abs(dt - real) < 0.25, $"{dt:0.00} s in {real:0.00} s");
+            Ok("music plays with it", _mp3Path == null || _mp3.Playing && Math.Abs(_mp3.Position.TotalSeconds - OutNow) < 0.35, $"music {_mp3.Position.TotalSeconds:0.00} · video {OutNow:0.00}");
+            Pic("03_playing");
+            await Press(Key.Space); Ok("key: Space pauses", !_playing);
+
+            // ---- a sound track that is shorter than the picture
+            var shortClip = Path.Combine(_mt, "short-sound.mp4");
+            using (var ff = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(FF.FFmpeg, ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=5", "-f", "lavfi", "-i", "sine=d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", shortClip]) { CreateNoWindow = true })) await ff.WaitForExitAsync();
+            var fp = new FFPlayer(new System.Windows.Controls.Image(), 320); fp.Open(shortClip, await FF.Probe(shortClip)); fp.Play();
+            for (var end = DateTime.UtcNow.AddSeconds(3.5); DateTime.UtcNow < end; await Wait(20)) fp.Update();
+            Ok("the picture goes on when its sound has ended", fp.Position.TotalSeconds is > 2.2 and < 3.7, $"{fp.Position.TotalSeconds:0.00} s"); fp.Close();
+
+            // ---- timeline
+            await Click(Tl(2, TL.ViewTop + 8)); Ok("ruler click moves the playhead", Math.Abs(OutNow - 2) < 0.2, $"{OutNow:0.00}");
+            double vy = TL.VidY + 20;
+            await Click(Tl(4, vy)); Ok("click selects the clip", _selKind == SelKind.Seg && _sel == SegOps.IndexAt(_segs, OutToSrc(4)), $"{_selKind} {_sel}");
+            int n0 = _segs.Count; Seek(OutToSrc(3)); await Wait(); await Press(Key.S); Ok("key: S splits", _segs.Count == n0 + 1, $"{n0} → {_segs.Count}");
+            await Press(Key.Z, Cmd); Ok("key: undo with the main shortcut key", _segs.Count == n0, _segs.Count.ToString());
+            var L = _layers.FirstOrDefault(l => l.Kind == LayerKind.Text);
+            if (L != null)
+            {
+                TestLane(L); await Wait(200);
+                double y = TL.LaneTop(L.Track) + Timeline.LaneH / 2, s0 = L.Start;
+                await Click(Tl((L.Start + L.End) / 2, y)); Ok("click selects the layer", _selLayer == L, _selLayer?.Name ?? "none");
+                await Drag(Tl((L.Start + L.End) / 2, y), Tl((L.Start + L.End) / 2 + 1.5, y));
+                Ok("drag moves the layer", L.Start > s0 + 0.8, $"{s0:0.00} → {L.Start:0.00}");
+                await Press(Key.Z, Cmd); Ok("undo puts it back", Math.Abs(L.Start - s0) < 0.01, $"{L.Start:0.00}");
+                // right click and its menu
+                await Click(Tl((L.Start + L.End) / 2, y), AInput.MouseButton.Right); await Wait(200);
+                Ok("right click opens the menu", _openMenu is { IsOpen: true, ItemCount: > 5 }, _openMenu?.ItemCount.ToString() ?? "none"); Pic("04_layer_menu");
+                _openMenu?.Close(); await Wait();
+            }
+            // wheel: main key + wheel zooms
+            double pps = TL.Pps; this.MouseWheel(Tl(3, vy), new Avalonia.Vector(0, 1), Cmd); await Wait(); Ok("⌘ + wheel zooms the timeline", TL.Pps > pps * 1.05, $"{pps:0.0} → {TL.Pps:0.0}"); TL.Fit(); _fitMode = true; await Wait();
+
+            // ---- preview: move and scale a layer with the mouse
+            if (L != null)
+            {
+                Seek(OutToSrc((L.Start + L.End) / 2)); SelectLayer(L, false); await Wait(700);
+                double x0 = L.X; var c = OverlayCanvas.TranslatePoint(new Point(L.X * OW, L.Y * OH), this);
+                await Drag(c, new Point(c.X + 60, c.Y + 30)); Ok("preview: drag moves the text", L.X > x0 + 0.02, $"{x0:0.000} → {L.X:0.000}");
+                await Press(Key.Z, Cmd);
+            }
+
+            // ---- right panel: slider, box, switch, list
+            ClearSelection(); ShowInspectorTab(InspKind.Project, "color"); await Wait(300);
+            var sl = FindAll<Slider>(PSat).First(); double v0 = PSat.Value;
+            await Drag(At(sl), At(sl, 0.8)); Ok("slider drag changes saturation", PSat.Value > v0 + 0.1 && _g.Sat > 1.1, $"{v0} → {PSat.Value:0.00}"); Pic("05_color");
+            Ok("one undo step", _undo.Count > 0); await Press(Key.Z, Cmd); Ok("undo: saturation back", Math.Abs(_g.Sat - v0) < 0.01, $"{_g.Sat:0.00}");
+            var box = PSat.Box; await Click(box); Ok("click puts the cursor into the box", box.IsFocused);
+            box.SelectAll(); this.KeyTextInput("40"); await Press(Key.Enter); Ok("typing a number and Enter", _g.Sat > 1.3, $"{box.Text} → {_g.Sat:0.00}"); await Press(Key.Z, Cmd);
+            ShowInspectorTab(InspKind.Project, "general"); await Wait(200);
+            await Click(ChkFlipH); Ok("switch: mirror", ChkFlipH.IsChecked == true); await Press(Key.Z, Cmd); Ok("undo: mirror off", ChkFlipH.IsChecked == false);
+
+            // ---- splitter
+            double w0 = MediaCol.ActualWidth; await Drag(At(MediaSplitter), new Point(At(MediaSplitter).X + 60, At(MediaSplitter).Y)); Ok("splitter widens the library", MediaCol.ActualWidth > w0 + 30, $"{w0:0} → {MediaCol.ActualWidth:0}");
+
+            // ---- drag from the library onto the timeline
+            ShowLibrary("text"); await Wait(500);
+            int lc = _layers.Count; var tile = FindAll<Border>(MediaPanel).FirstOrDefault(b => b.Cursor == Cursors.Hand && b.Bounds.Height is > 40 and < 140 && b.IsEffectivelyVisible);
+            if (tile != null) { await DragDropItem(At(tile), Tl(6, Timeline.LayTop + 10)); await Wait(500); Ok("a text dragged onto the timeline becomes a layer", _layers.Count == lc + 1, $"{lc} → {_layers.Count}"); await Press(Key.Z, Cmd); }
+            else Ok("library tile found", false);
+            // files from Finder
+            var pic = Path.Combine(Path.GetDirectoryName(_clips[0].Path), "pic.png");
+            if (File.Exists(pic))
+            {
+                lc = _layers.Count; var t = new AInput.DataTransfer(); var it = new AInput.DataTransferItem(); it.SetFile(await StorageProvider.TryGetFileFromPathAsync(new Uri(pic))); t.Add(it);
+                var at = Tl(5, Timeline.LayTop + 10);
+                foreach (var ty in new[] { AInput.Raw.RawDragEventType.DragEnter, AInput.Raw.RawDragEventType.DragOver, AInput.Raw.RawDragEventType.Drop }) { this.DragDrop(at, ty, t, DragDropEffects.Copy); await Wait(100); }
+                await Wait(600); Ok("a picture dropped from Finder becomes a layer", _layers.Count == lc + 1, $"{lc} → {_layers.Count}");
+                // the same onto the preview
+                lc = _layers.Count; at = At(PreviewBorder);
+                this.DragDrop(at, AInput.Raw.RawDragEventType.DragEnter, t, DragDropEffects.Copy); this.DragDrop(at, AInput.Raw.RawDragEventType.DragOver, t, DragDropEffects.Copy); await Wait(200);
+                Ok("dragging over the preview shows where it goes", _prevGhost.IsVisible);
+                this.DragDrop(at, AInput.Raw.RawDragEventType.Drop, t, DragDropEffects.Copy); await Wait(600); Ok("a picture dropped onto the preview becomes a layer", _layers.Count == lc + 1, $"{lc} → {_layers.Count}");
+            }
+            // ---- subtitles: a new line leaves the text of the others alone
+            var before = _subs.Select(s => s.Text).ToList(); int un = _undo.Count;
+            if (before.Count > 0)
+            {
+                ShowLibrary("subs"); await Wait(300); SelectSub(0, false); await Wait(300); Ok("selecting a subtitle changes nothing", _undo.Count == un, $"{un} → {_undo.Count}");
+                InsertSub(1); await Wait(400); Ok("a new subtitle line keeps the others' text", _subs.Count == before.Count + 1 && before.All(x => _subs.Any(s => s.Text == x)), string.Join(" | ", _subs.Select(s => s.Text)));
+                Keyboard.ClearFocus(); for (int i = 0; i < 5 && _undo.Count > un; i++) Undo();
+            }
+            // ---- a box gives the keyboard up for good after Enter
+            ShowInspectorTab(InspKind.Project, "color"); await Wait(200); await Click(PSat.Box); await Press(Key.Enter); await Click(BtnAspect); await Wait(200); _openMenu?.Close(); await Wait();
+            Ok("after Enter the keyboard stays with the editor", Keyboard.FocusedElement is not TextBox, Keyboard.FocusedElement?.GetType().Name ?? "none");
+            // ---- menu bar while typing
+            await Wait(400); await Click(PSat.Box); if (!PSat.Box.IsFocused) await Click(PSat.Box); int nl = _layers.Count, ns = _segs.Count; MenuAction("selectAll"); MenuAction("delete"); await Wait(); Ok("menu bar: Delete while typing clears the box only", _layers.Count == nl && _segs.Count == ns && PSat.Box.Text == "", PSat.Box.Text); await Press(Key.Escape); Keyboard.ClearFocus();
+            // ---- trackpad: many small movements
+            if (L != null)
+            {
+                Seek(OutToSrc((L.Start + L.End) / 2)); SelectLayer(L, false); await Wait(500); double sc = L.Scale, ro = L.Rotation; var c = OverlayCanvas.TranslatePoint(new Point(L.X * OW, L.Y * OH), this);
+                for (int i = 0; i < 20; i++) this.MouseWheel(c, new Avalonia.Vector(0.05, 0.05)); await Wait(); Ok("trackpad: 20 small movements = one wheel step", Math.Abs(L.Scale / sc - 1.08) < 0.01, $"{L.Scale / sc:0.000}");
+                for (int i = 0; i < 20; i++) this.MouseWheel(c, new Avalonia.Vector(0, 0.05), AInput.RawInputModifiers.Shift); await Wait(); Ok("trackpad with Shift: one turn step", Math.Abs(L.Rotation - ro - 5) < 0.01, $"{L.Rotation - ro:0.0}°");
+                // ---- colour picker
+                var pk = new ColorPickerPopup(BtnAspect, Colors.Red); pk.Open(); await Wait(400); Pic("06_colour_picker"); await Click(new Point(5, 400));   // a click beside it closes it
+            }
+            // lists
+            ShowExportDialog(); await Wait(300); await Click(CbRes); await Wait(200); Ok("list opens", CbRes.IsDropDownOpen); Pic("06_export_list");
+            await Press(Key.Down); await Press(Key.Enter); Ok("list: arrow and Enter choose, nothing is exported", !CbRes.IsDropDownOpen && CbRes.SelectedIndex == 1 && _exCts == null && !ExportOverlay.IsVisible, CbRes.SelectedIndex.ToString()); CbRes.SelectedIndex = 0; CbRes.IsDropDownOpen = false;
+            Ok("AI tools that aren't there are not shown", FF.HasEsrgan || !CbUpscale.IsEffectivelyVisible);
+            await Press(Key.Escape); Ok("Esc closes the export window", !ExportDlg.IsVisible);
+
+            // ---- a short export from the window
+            PushUndo("test"); _segs = new() { new Seg(3, 6) }; _sel = -1; RefreshAll(); await Wait(200);
+            var outp = Path.Combine(_mt, "exported.mp4");
+            ShowExportDialog(); await Wait(200); _exDir = _mt; TbExName.Text = "exported"; SelectTag(CbRes, "480"); await Wait(200);
+            await Click(BtnExport); for (int i = 0; i < 300 && !BtnExClose.IsVisible; i++) await Wait(100);
+            outp = _exOut ?? outp;
+            var mi = File.Exists(outp) ? await FF.Probe(outp) : null;
+            Ok("export from the window", mi != null && Math.Abs(mi.Duration - 3) < 0.15 && mi.Height == 480 && mi.HasAudio, mi == null ? ExTitle.Text + " " + ExError.Text : $"{mi.Duration:0.00} s {mi.Width}×{mi.Height} {mi.VCodec}/{mi.ACodec} {Path.GetFileName(outp)}"); Pic("07_export_done");
+            await Click(BtnExClose);
+        }
+
+        void TestLane(OverlayLayer L) { TLVScroll.Offset = default; TL.ViewTop = 0; TL.Refresh(); }
+        static IEnumerable<T> FindAll<T>(Avalonia.Visual v) where T : Avalonia.Visual => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(v).OfType<T>();
+        ContextMenu _openMenu => System.Windows.Controls.ContextMenu.LastOpened;
+
+        async Task AllScreens()
+        {
+            foreach (var (k, _, _, _) in LibTabs) { ShowLibrary(k); await Wait(k is "fx" or "trans" ? 1500 : 300); Pic("10_library_" + k); }
+            ShowLibrary("media");
+            foreach (var t in new[] { "general", "color", "audio", "tools" }) { ClearSelection(); ShowInspectorTab(InspKind.Project, t); await Wait(250); Pic("11_project_" + t); }
+            SelectSegs(new[] { 0 }, 0); foreach (var t in new[] { "basic", "speed", "audio", "color" }) { ShowInspectorTab(InspKind.Clip, t); await Wait(250); Pic("12_clip_" + t); }
+            foreach (var k in new[] { LayerKind.Text, LayerKind.Video })
+                if (_layers.FirstOrDefault(l => l.Kind == k) is { } L)
+                { Seek(OutToSrc(L.Start + 0.5)); SelectLayer(L, false); await Wait(900); foreach (var t in k == LayerKind.Text ? new[] { "text", "style", "anim" } : new[] { "basic", "speed", "audio", "color", "anim" }) { ShowInspectorTab(InspKind.Layer, t); await Wait(250); Pic($"13_{k}_{t}".ToLowerInvariant()); } }
+            ClearSelection();
+            foreach (var t in new[] { "general", "export", "keys", "preview", "look" }) { _setTab = t; ShowSettings(); await Wait(250); Pic("14_settings_" + t); }
+            CloseSettings();
+            ShowExportDialog(); await Wait(500); Pic("15_export"); ExAdvanced.IsVisible = true; await Wait(200); Pic("15_export_advanced"); await Press(Key.Escape);
+            await Click(BtnProject); await Wait(200); Pic("16_project_menu"); _openMenu?.Close();
+            await Click(BtnAspect); await Wait(200); Pic("17_aspect_menu"); _openMenu?.Close();
+            _ = Ask(Loc.T("project.ask_save_title"), Loc.T("project.ask_save_text"), Loc.T("common.save"), Loc.T("common.cancel")); await Wait(200); Pic("18_question"); CloseDialog(0);
+            Width = 1080; Height = 700; await Wait(500); Pic("19_small_window");
+            foreach (var n in new[] { "notify", "update" }) { _shotDir = _mt; if (n == "notify") await NotifySelfTest(); else await UpdateSelfTest(); _shotDir = null; }
+        }
+
+        /// <summary>Pictures of the "export finished" card and of the update card.</summary>
+        async Task NotifySelfTest()
+        {
+            var file = _clips[0].Path;
+            foreach (var (f, tag) in new[] { (file, "video"), (_mp3Path, "mp3") })
+            {
+                if (f == null) continue;
+                var t = new ExportToast(f, await FF.Probe(f), new FileInfo(f).Length);
+                if (tag == "video") { await t.WaitThumb(8000); await Task.Delay(400); }
+                CardShot(t, t.Visual, "notify_" + tag);
+            }
+        }
+        Task UpdateSelfTest()
+        {
+            var t = new UpdateToast(new Creaps.Updates.UpdateInfo { Status = Creaps.Updates.UpdateStatus.Available, Version = "9.9.9", NotesEnglish = "## What's new\n- Faster export\n- A few fixes", NotesTurkish = "- Daha hızlı dışa aktarma\n- Birkaç düzeltme" });
+            CardShot(t, t.Visual, "update");
+            return Task.CompletedTask;
+        }
+        void CardShot(Window t, Control root, string name)
+        {
+            t.Content = null;
+            var host = new Border { Child = root, Background = (Avalonia.Media.IBrush)FindResource("Bg4"), Width = 440, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+            Root.Children.Add(host); Grid.SetRowSpan(host, 4); Root.UpdateLayout();
+            var rtb = new RenderTargetBitmap((int)host.Bounds.Width, (int)host.Bounds.Height, 96, 96, PixelFormats.Pbgra32); rtb.Render(host);
+            ((ABitmap)rtb).Save(Path.Combine(_shotDir, name + "_" + Loc.Lang + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            Root.Children.Remove(host);
+        }
+    }
+}
+
+// ---- names only the shared tests (Tests\, local) use
+namespace System.Windows.Compat
+{
+    public static class TestExt
+    {
+        extension(Avalonia.Controls.ScrollViewer s)
+        {
+            public void ScrollToBottom() => s.ScrollToEnd();
+            public double ViewportWidth => s.Viewport.Width;
+        }
+        extension(Avalonia.Controls.Control c) { public void BringIntoView() => Avalonia.Controls.ControlExtensions.BringIntoView(c); }
+        extension(Keyboard) { public static void Focus(Avalonia.Controls.Control c) => c.Focus(); }
+        extension(System.Windows.Media.VisualTreeHelper) { public static Avalonia.Rect GetDescendantBounds(Avalonia.Visual v) => new(v.Bounds.Size); }
+        extension(System.Windows.Media.LogicalTreeHelper) { public static IEnumerable<object> GetChildren(AvaloniaObject o) => (o as Avalonia.LogicalTree.ILogical)?.LogicalChildren ?? Enumerable.Empty<object>(); }
+    }
+}
+namespace System.Windows.Media.Imaging
+{
+    public abstract class MadeBitmap
+    {
+        protected ABitmap B;
+        public int PixelWidth => B.PixelSize.Width; public int PixelHeight => B.PixelSize.Height;
+        public void CopyPixels(byte[] b, int stride, int o) => B.CopyPixels(b, stride, o);
+        public static implicit operator ABitmap(MadeBitmap m) => m.B;
+    }
+    public sealed class FormatConvertedBitmap : MadeBitmap { public FormatConvertedBitmap(ABitmap b, PixelFormat f, object pal, double a) => B = b; }
+    public sealed class TransformedBitmap : MadeBitmap { public TransformedBitmap(ABitmap b, ScaleTransform s) => B = b.CreateScaledBitmap(new PixelSize(Math.Max(1, (int)Math.Round(b.PixelSize.Width * s.ScaleX)), Math.Max(1, (int)Math.Round(b.PixelSize.Height * s.ScaleY)))); }
+    public sealed class CroppedBitmap : MadeBitmap
+    {
+        public CroppedBitmap(RenderTargetBitmap r, Int32Rect c)
+        {
+            var b = (ABitmap)r; var buf = new byte[c.Width * c.Height * 4];
+            b.CopyPixels(c, buf, c.Width * 4, 0);
+            B = ABitmap.Create(c.Width, c.Height, 96, 96, PixelFormats.Pbgra32, null, buf, c.Width * 4);
+        }
+    }
+}

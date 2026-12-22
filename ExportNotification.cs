@@ -19,6 +19,12 @@ namespace VideoEditor;
 /// Do Not Disturb / Focus Assist, and no fullscreen app, game or presentation is running.
 public static class NotifyGate
 {
+#if MAC
+    /// macOS doesn't tell apps whether a Focus is on; the card is silent and never takes the keyboard
+    public static bool QuietReason(out string why) { why = null; return false; }
+    public static bool CanPopUp() => AppSettings.Cur.Notifications;
+}
+#else
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
     [DllImport("ntdll.dll")] static extern int NtQueryWnfStateData(ref ulong stateName, IntPtr typeId, IntPtr explicitScope, out uint changeStamp, out int buffer, ref uint bufferSize);
 
@@ -50,6 +56,7 @@ public static class NotifyGate
 
     public static bool CanPopUp() => AppSettings.Cur.Notifications && (Forced || !QuietReason(out _));
 }
+#endif
 
 /// "Export finished" notification: bottom-right of the active monitor, film-strip thumbnail, duration and size,
 /// Open / Show in folder. Never takes focus, not in the taskbar or Alt+Tab, stacks, hover pauses the timer.
@@ -61,7 +68,7 @@ public sealed class ExportToast : Window
     readonly TranslateTransform _slide = new(0, 24);
     readonly Image _thumb = new() { Stretch = Stretch.UniformToFill };
     readonly Border _timeBar;
-    readonly System.Windows.Threading.DispatcherTimer _timer = new();
+    readonly DispatcherTimer _timer = new();
     DateTime _until;
     TimeSpan _left = TimeSpan.FromSeconds(9);
     const double Life = 9;   // seconds (has actions)
@@ -175,10 +182,16 @@ public sealed class ExportToast : Window
     public static FrameworkElement AppIcon(double size = 32)
     {
         var img = new Image { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
-        try { img.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/Cutline-512.png")); } catch { }
+        try { img.Source = AppPicture(); } catch { }
         RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
         return img;
     }
+
+#if MAC
+    static BitmapSource AppPicture() => new(Avalonia.Platform.AssetLoader.Open(new Uri("avares://Cutline/Assets/Cutline-512.png")));
+#else
+    static BitmapSource AppPicture() => new BitmapImage(new Uri("pack://application:,,,/Assets/Cutline-512.png"));
+#endif
 
     FrameworkElement FilmStrip(bool audioOnly, string dur, Brush accent)
     {
@@ -196,7 +209,7 @@ public sealed class ExportToast : Window
         var fg = new Grid();
         if (audioOnly)
         {
-            fg.Background = new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#2A2552"), (Color)ColorConverter.ConvertFromString("#123328"), 35);
+            fg.Background = new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#2A2552"), (Color)ColorConverter.ConvertFromString("#123328"), 35).AsBrush();
             fg.Children.Add(new TextBlock { Text = "\uEC4F", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 30, Foreground = R("Music", "#3DDC97"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         }
         else
@@ -235,6 +248,9 @@ public sealed class ExportToast : Window
         sp.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
         var b = new Button { Content = sp, Cursor = Cursors.Hand, Focusable = false, FontSize = 12.5, FontWeight = primary ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(0, 0, 8, 0) };
         Brush bg = primary ? accent : R("Bg3", "#282C35"), hover = primary ? R("AccentHover", "#9084FF") : R("Bg4", "#333844");
+#if MAC
+        b.Style = (Style)Application.Current.FindResource("ToastButton"); b.Background = bg;
+#else
         var t = new ControlTemplate(typeof(Button));
         var f = new FrameworkElementFactory(typeof(Border), "bd");
         f.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
@@ -248,6 +264,7 @@ public sealed class ExportToast : Window
         tr.Setters.Add(new Setter(Border.BackgroundProperty, hover, "bd"));
         t.Triggers.Add(tr);
         b.Template = t;
+#endif
         b.Foreground = primary ? Brushes.White : R("Text", "#E7E9EE");
         return b;
     }
@@ -255,6 +272,9 @@ public sealed class ExportToast : Window
     internal static Button IconButton(string glyph, string tip, Brush fg)
     {
         var b = new Button { Width = 26, Height = 26, Focusable = false, Cursor = Cursors.Hand, ToolTip = tip, Foreground = fg };
+#if MAC
+        b.Style = (Style)Application.Current.FindResource("IconButton"); b.FontSize = 10; b.Content = glyph;
+#else
         var t = new ControlTemplate(typeof(Button));
         var f = new FrameworkElementFactory(typeof(Border), "bd");
         f.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
@@ -271,6 +291,7 @@ public sealed class ExportToast : Window
         tr.Setters.Add(new Setter(Border.BackgroundProperty, R("Bg4", "#333844"), "bd"));
         t.Triggers.Add(tr);
         b.Template = t;
+#endif
         return b;
     }
 
@@ -284,9 +305,7 @@ public sealed class ExportToast : Window
             double at = info != null && info.Duration > 0 ? Math.Min(1.5, info.Duration * 0.3) : 0;
             var r = await FF.Run(new List<string> { "-hide_banner", "-loglevel", "error", "-ss", TimeFmt.F(at), "-i", path, "-frames:v", "1", "-vf", "scale=396:-2", "-y", png }, 0, null, CancellationToken.None, low: true);
             if (r.code != 0 || !File.Exists(png)) return;
-            var bi = new BitmapImage();
-            bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.StreamSource = new MemoryStream(File.ReadAllBytes(png)); bi.EndInit(); bi.Freeze();
-            _thumb.Source = bi;
+            _thumb.Source = Picture(File.ReadAllBytes(png));
             if (Motion) _thumb.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
         }
         catch { }
@@ -303,17 +322,21 @@ public sealed class ExportToast : Window
     // ================================================================ actions
     void OpenFile()
     {
-        try { Process.Start(new ProcessStartInfo(_path) { UseShellExecute = true }); } catch { }
+        try { OpenFileOrUrl(_path); } catch { }
         Dismiss();
     }
 
     void ShowInFolder()
     {
-        try { Process.Start("explorer.exe", $"/select,\"{_path}\""); } catch { }
+        try { Platform.ShowInFolder(_path); } catch { }
         Dismiss();
     }
 
     // ================================================================ no focus, placement, life
+#if MAC
+    void NoActivate() => FitToContent();   // ShowActivated = false keeps the focus where it is
+    Rect WorkArea() => SystemParameters.WorkArea;
+#else
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
     [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -352,6 +375,7 @@ public sealed class ExportToast : Window
         catch { }
         return SystemParameters.WorkArea;
     }
+#endif
 
     void Place()
     {

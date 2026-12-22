@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Microsoft.Win32;
+using System.Windows.Threading;
 using Path = System.IO.Path;
 
 namespace VideoEditor;
@@ -164,7 +165,7 @@ public partial class MainWindow
         ExDetail.Text = Loc.F("export.done_detail", sec, encLabel);
     }
 
-    ImageSource _exThumbImg;   // output frame at the playhead (window and progress overlay)
+    BitmapSource _exThumbImg;   // output frame at the playhead (window and progress overlay)
 
     /// Frame at the playhead, at canvas size (video + layers + subtitles; no selection handles) → thumbnail
     void UpdateExportThumb()
@@ -184,14 +185,14 @@ public partial class MainWindow
                 {
                     if (v.Visibility != Visibility.Visible) continue;
                     var vb = new VisualBrush(v) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, cw, ch), ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, cw, ch) };
-                    dc.DrawRectangle(vb, null, new Rect(0, 0, cw, ch));
+                    dc.DrawRectangle(vb.AsBrush(), null, new Rect(0, 0, cw, ch));
                 }
                 dc.Pop();
             }
             var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
             rtb.Render(dv);
             rtb.Freeze();
-            _exThumbImg = rtb;
+            _exThumbImg = BitmapFrame.Create(rtb);
         }
         catch { _exThumbImg = null; }
         SetThumb(ExThumbBox, ExThumb, 128, 200);
@@ -205,7 +206,7 @@ public partial class MainWindow
         double k = Math.Min(maxH / ih, maxW / iw);
         box.Width = Math.Round(iw * k) + box.BorderThickness.Left + box.BorderThickness.Right;
         box.Height = Math.Round(ih * k) + box.BorderThickness.Top + box.BorderThickness.Bottom;
-        r.Fill = new ImageBrush(_exThumbImg) { Stretch = Stretch.Uniform };
+        r.Fill = new ImageBrush(_exThumbImg) { Stretch = Stretch.Uniform }.AsBrush();
         box.Visibility = Visibility.Visible;
     }
     readonly Dictionary<int, Button> _exQualityBtns = new();
@@ -289,7 +290,7 @@ public partial class MainWindow
         ValidateExportPath();
         _exOpen0 = CurrentOpts();
         ExportDlg.Visibility = Visibility.Visible;
-        Dispatcher.BeginInvoke(() => { TbExName.Focus(); TbExName.SelectAll(); }, System.Windows.Threading.DispatcherPriority.Input);
+        Dispatcher.BeginInvoke(() => { TbExName.Focus(); TbExName.SelectAll(); }, DispatcherPriority.Input);
     }
 
     ExportOpts _exOpen0;   // choices when the window opened (Cancel reverts to these)
@@ -361,7 +362,7 @@ public partial class MainWindow
         var p = ExportPathFromDialog(out var err);
         string warn = err ?? (p != null && File.Exists(p) ? Loc.T("export.warn.exists") : null);
         ExPathWarn.Text = warn ?? "";
-        ExPathWarn.Foreground = (System.Windows.Media.Brush)FindResource(err != null ? "Danger" : "Io");
+        ExPathWarn.Foreground = (Brush)FindResource(err != null ? "Danger" : "Io");
         ExPathWarn.Visibility = warn == null ? Visibility.Collapsed : Visibility.Visible;
         BtnExport.IsEnabled = err == null;
     }

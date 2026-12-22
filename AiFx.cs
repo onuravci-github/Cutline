@@ -48,8 +48,7 @@ public class AiFx
             ai.OrbitFront = Path.Combine(dir, "orbit_front.mkv"); ai.OrbitBack = Path.Combine(dir, "orbit_bg.mkv");
             var imgs = ai.Orbit.Where(File.Exists).ToList();
             Exception err = null;
-            var th = new Thread(() => { try { RenderOrbit(an, imgs, ai.OrbitSpeed, W, H, fps, outDur, ai.OrbitFront, ai.OrbitBack); } catch (Exception ex) { err = ex; } });
-            th.SetApartmentState(ApartmentState.STA); th.IsBackground = true; th.Start();
+            var th = DrawOnThread(() => { try { RenderOrbit(an, imgs, ai.OrbitSpeed, W, H, fps, outDur, ai.OrbitFront, ai.OrbitBack); } catch (Exception ex) { err = ex; } });
             await Task.Run(() => th.Join(), ct);
             if (err != null) throw err;
         }

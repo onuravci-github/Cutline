@@ -65,10 +65,22 @@ public partial class MainWindow
     TextBlock _prevGhostTxt;
     readonly Dictionary<string, Size> _prevGhostSizes = new();
 
+    /// During a drag the window gets no mouse events: the mouse is asked directly (p: TL coordinates)
+#if MAC
+    static bool MouseButtonDown() => MacNative.MouseDown;
+    bool DragMouse(out Point p) { p = DragDrop.GetPosition(TL); return true; }
+#else
     [StructLayout(LayoutKind.Sequential)] struct POINT32 { public int X, Y; }
     [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT32 p);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
     static bool MouseButtonDown() => (GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0;
+    bool DragMouse(out Point p)
+    {
+        p = default;
+        if (!GetCursorPos(out var cp)) return false;
+        try { p = TL.PointFromScreen(new Point(cp.X, cp.Y)); return true; } catch { return false; }
+    }
+#endif
 
     /// Drag threshold for tiles (pixels): a shaky click must not count as a drag
     static double DragThreshold => Math.Max(8, SystemParameters.MinimumHorizontalDragDistance * 2);
@@ -195,13 +207,8 @@ public partial class MainWindow
     void RefreshDragGhost()
     {
         if (_dragPayload == null || _dropTest) return;
-        if (!GetCursorPos(out var cp)) return;
-        try
-        {
-            var p = TL.PointFromScreen(new Point(cp.X, cp.Y));
-            ShowTimelineGhost(PlanTimelineDrop(_dragPayload, p, _dragMods), p);
-        }
-        catch { }
+        if (!DragMouse(out var p)) return;
+        try { ShowTimelineGhost(PlanTimelineDrop(_dragPayload, p, _dragMods), p); } catch { }
     }
 
     // ================================================================ timeline: plan
@@ -224,7 +231,7 @@ public partial class MainWindow
             var (ci, _) = NearestBoundary(Math.Clamp(TL.T(p.X), 0, Math.Max(0, Dur)));
             if (ci < 1) return No(Loc.T("lib.trans_need_two"));
             plan.To = DropTo.Trans; plan.Boundary = ci;
-            plan.Label = Loc.F("lib.trans_set_between", Transitions.Get(pl.TransKey).Name, ci, ci + 1);
+            plan.Label = Loc.F("lib.trans_set_between", VideoEditor.Transitions.Get(pl.TransKey).Name, ci, ci + 1);
             return plan;
         }
         // effect: whole video (no per-part effects)
@@ -452,9 +459,7 @@ public partial class MainWindow
     {
         if (_dragPayload == null) { _dragTimer.Stop(); return; }
         if (!MouseButtonDown()) { ClearTimelineDrop(); return; }
-        if (!GetCursorPos(out var cp)) return;
-        Point p;
-        try { p = TL.PointFromScreen(new Point(cp.X, cp.Y)); } catch { return; }
+        if (!DragMouse(out var p)) return;
         var ps = TL.TranslatePoint(p, TLVScroll);
         if (ps.X < 0 || ps.Y < 0 || ps.X > TLVScroll.ActualWidth || ps.Y > TLVScroll.ActualHeight) return;   // outside: DragLeave cleans up
         if (AutoScrollStep(p)) ShowTimelineGhost(PlanTimelineDrop(_dragPayload, p, _dragMods), p);
@@ -663,7 +668,7 @@ public partial class MainWindow
         {
             if (!MultiClip) { ShowPreviewGhost(p, Size.Empty, Loc.T("lib.trans_need_two"), Color.FromRgb(0xFF, 0x55, 0x66)); return false; }
             int ci = TransTarget();
-            label = Loc.F("lib.trans_set_between", Transitions.Get(pl.TransKey).Name, ci, ci + 1);
+            label = Loc.F("lib.trans_set_between", VideoEditor.Transitions.Get(pl.TransKey).Name, ci, ci + 1);
         }
         else if (pl.FxKey != null) { label = Loc.F("drop.fx_whole_short", Effects.Name(pl.FxKey)); sz = new Size(W, H); p = new Point(W / 2, H / 2); }
         else if (pl.LibKey != null)

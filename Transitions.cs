@@ -299,7 +299,7 @@ public class TransRender
 }
 
 /// Draws the transition frame over the video in the preview (same frames as export, at a small size)
-public class TransitionVisual : FrameworkElement
+public class TransitionVisual : DrawnElement
 {
     public ImageSource Frame;
     public TransitionVisual() { IsHitTestVisible = false; }

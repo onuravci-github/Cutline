@@ -1,0 +1,23 @@
+Cutline for macOS - third-party components
+==========================================
+
+Cutline itself is (c) 2026 Onur AVCI, all rights reserved (see LICENSE.txt).
+
+Separate programs in Cutline.app/Contents/Helpers, run as external processes, with their own licenses:
+
+1. FFmpeg 9.1 (ffmpeg, ffprobe; static macOS build by Martin Riedl, https://ffmpeg.martin-riedl.de)
+   License: GNU General Public License v3 (built with --enable-gpl --enable-version3); full text in ffmpeg-GPLv3.txt.
+   Source code: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz  -  build script: https://git.martin-riedl.de/ffmpeg/build-script
+
+Parts of the app:
+
+2. .NET runtime - MIT License, (c) .NET Foundation and Contributors. https://github.com/dotnet/runtime
+3. Avalonia - MIT License, (c) AvaloniaUI OU. https://github.com/AvaloniaUI/Avalonia
+4. SkiaSharp / HarfBuzzSharp - MIT License, (c) Xamarin, Microsoft; Skia - BSD 3-Clause License, (c) Google;
+   HarfBuzz - "Old MIT" License. https://github.com/mono/SkiaSharp
+5. MicroCom - MIT License, (c) Nikita Tsukanov.
+6. "Cutline Sans" fonts - a changed version of Inter, SIL Open Font License 1.1; full text in Inter-OFL.txt.
+7. "Cutline Icons" - from Fluent UI System Icons, MIT License, (c) Microsoft; full text in FluentSystemIcons-MIT.txt.
+
+Optional (NOT included, installed by the user): Python 3, PyTorch, Hugging Face Transformers, Pillow, NumPy and the models
+IDEA-Research/grounding-dino-base (Apache-2.0), facebook/sam2.1-hiera-large (Apache-2.0), openai/whisper-large-v3-turbo (MIT).

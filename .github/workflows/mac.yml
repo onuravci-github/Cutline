@@ -1,0 +1,74 @@
+# Builds the Mac version on real Macs, tests it there and keeps the packages. Started by hand (or by pushing the mac branch).
+# The Intel Mac does the whole job and packs both kinds; Apple Silicon machines are too scarce to wait for.
+name: Mac
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-26-intel, arch: x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet build Mac/Cutline.Mac.csproj -c Release -p:SelfTest=true -o test-app -nologo
+      - name: ffmpeg from the pinned address
+        run: |
+          bash Mac/get-ffmpeg.sh ${{ matrix.arch }} test-app/ffmpeg
+          test-app/ffmpeg/ffmpeg -hide_banner -version | head -3
+          otool -l test-app/ffmpeg/ffmpeg | grep -A3 LC_BUILD_VERSION   # minos: not newer than LSMinimumSystemVersion in Info.plist
+          for c in h264 hevc; do for q in "-q:v 60" "-b:v 2M"; do
+            test-app/ffmpeg/ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=s=640x360:r=30 -frames:v 30 -pix_fmt yuv420p -c:v ${c}_videotoolbox $q -f null - && echo "$c $q works" || echo "$c $q does not work"
+          done; done
+      - name: Test clips
+        run: bash Mac/tools/make-test-clips.sh "$PWD/test-app/ffmpeg/ffmpeg" "$RUNNER_TEMP/clips"
+      - name: Bridge, fonts, texts, sound
+        run: CREAPS_DATA_DIR=$RUNNER_TEMP/d1 ./test-app/Cutline --selftest
+      - name: Command line, project and exports
+        if: always()
+        run: CREAPS_DATA_DIR=$RUNNER_TEMP/d2 bash Mac/tools/test-cli.sh "$PWD/test-app/Cutline --cli" "$RUNNER_TEMP/clips" "$PWD/test-app/ffmpeg/ffprobe"
+      - name: Real mouse, keys and drags in the editor; an export from its window
+        if: always()
+        run: CREAPS_LANG=en CREAPS_DATA_DIR=$RUNNER_TEMP/d3 ./test-app/Cutline "$RUNNER_TEMP/clips/test.cutline" --mactest=$RUNNER_TEMP/shots/input --mactest-part=input
+      - name: Pictures of every screen, in both languages
+        if: always()
+        run: |
+          for l in en tr; do CREAPS_LANG=$l CREAPS_DATA_DIR=$RUNNER_TEMP/s-$l ./test-app/Cutline "$RUNNER_TEMP/clips/test.cutline" --mactest=$RUNNER_TEMP/shots/$l --mactest-part=screens || bad=1; done
+          exit ${bad:-0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "pictures-${{ matrix.arch }}", path: "${{ runner.temp }}/shots" }
+  package:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: bash Mac/package.sh "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v4
+        with: { name: Cutline-Mac, path: "${{ runner.temp }}/out" }
+      - name: The packed app opens and stays open; its command line finds its own ffmpeg
+        run: |
+          arch=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)
+          mkdir -p ~/Applications "$RUNNER_TEMP/x" && ditto -x -k "$RUNNER_TEMP"/out/Cutline-*-$arch.zip ~/Applications
+          app=~/Applications/Cutline.app
+          bash Mac/tools/make-test-clips.sh $app/Contents/Helpers/ffmpeg "$RUNNER_TEMP/clips"
+          CREAPS_DATA_DIR=$RUNNER_TEMP/d bash Mac/tools/test-cli.sh "$app/Contents/Resources/cutline-cli" "$RUNNER_TEMP/clips" $app/Contents/Helpers/ffprobe
+          open -a $app "$RUNNER_TEMP/clips/test.cutline" && sleep 25
+          screencapture -x "$RUNNER_TEMP/x/desktop.png" || true
+          cat ~/Library/Application\ Support/Creaps/Cutline/error.log 2>/dev/null || echo "no errors logged"
+          pid=$(ps -axo pid=,comm= | grep -F Cutline.app/Contents/MacOS/Cutline | awk 'NR==1{print $1}'); test -n "$pid"
+          ps -o rss=,%cpu=,comm= -p $pid
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: desktop, path: "${{ runner.temp }}/x" }

@@ -300,14 +300,7 @@ public partial class MainWindow
     {
         try
         {
-            if (image)
-            {
-                var bi = new BitmapImage();
-                bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.DecodePixelWidth = 240;
-                bi.StreamSource = new MemoryStream(File.ReadAllBytes(path));
-                bi.EndInit(); bi.Freeze();
-                return bi;
-            }
+            if (image) return Picture(File.ReadAllBytes(path), 240);
             var psi = new ProcessStartInfo(FF.FFmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
             foreach (var x in new[] { "-hide_banner", "-loglevel", "error", "-ss", TimeFmt.F(t), "-i", path, "-frames:v", "1", "-vf", "scale=240:-2", "-f", "image2pipe", "-vcodec", "png", "pipe:1" }) psi.ArgumentList.Add(x);
             using var p = Process.Start(psi);
@@ -317,9 +310,7 @@ public partial class MainWindow
             p.WaitForExit(5000);
             if (ms.Length == 0) return null;
             ms.Position = 0;
-            var b = new BitmapImage();
-            b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.StreamSource = ms; b.EndInit(); b.Freeze();
-            return b;
+            return Picture(ms);
         }
         catch { return null; }
     }
@@ -673,7 +664,7 @@ public partial class MainWindow
             It(Loc.T("media.menu.preview"), () => OpenSourcePreview(it));
         }
         m.Items.Add(new Separator());
-        It(Loc.T("media.menu.show_file"), () => { try { Process.Start("explorer.exe", $"/select,\"{it.Path}\""); } catch { } });
+        It(Loc.T("media.menu.show_file"), () => { try { ShowInFolder(it.Path); } catch { } });
         var targets = multi ? sel : new List<MediaItem> { it };
         var rm = It(targets.Count > 1 ? Loc.F("media.menu.remove_n", targets.Count) : Loc.T("media.menu.remove"), () => _ = RemoveMediaItems(targets));
         rm.InputGestureText = "Delete";

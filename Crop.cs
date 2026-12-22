@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Controls.Primitives;
 using Path = System.Windows.Shapes.Path;
 
 namespace VideoEditor;
@@ -76,7 +77,12 @@ public partial class MainWindow
         if (_crop.HasValue && (_cropRot != _rot || _crop.Value.Right > fw + 0.5 || _crop.Value.Bottom > fh + 0.5)) _crop = null;
         var r = _cropEdit ? new Rect(0, 0, fw, fh) : LayerCanvasRect();
         OuterHost.Width = r.Width; OuterHost.Height = r.Height;
-        Canvas.SetLeft(VideoHost, -r.X); Canvas.SetTop(VideoHost, -r.Y);
+#if MAC
+        FrameworkElement place = VideoHostBox;   // carries VideoHost's LayoutTransform
+#else
+        FrameworkElement place = VideoHost;
+#endif
+        Canvas.SetLeft(place, -r.X); Canvas.SetTop(place, -r.Y);
         ApplyCanvasVisual(r);   // canvas with edges: outside the video area is black / blurred
         PlaceLayerCanvas();
         LayoutStage();
@@ -159,8 +165,8 @@ public partial class MainWindow
     void SetCrop(Rect r)
     {
         double fw = FullW, fh = FullH;
-        r.Width = Math.Clamp(r.Width, 16, fw); r.Height = Math.Clamp(r.Height, 16, fh);
-        r.X = Math.Clamp(r.X, 0, fw - r.Width); r.Y = Math.Clamp(r.Y, 0, fh - r.Height);
+        double rw = Math.Clamp(r.Width, 16, fw), rh = Math.Clamp(r.Height, 16, fh);
+        r = new Rect(Math.Clamp(r.X, 0, fw - rw), Math.Clamp(r.Y, 0, fh - rh), rw, rh);
         // export needs even pixel sizes
         r = new Rect(Math.Floor(r.X / 2) * 2, Math.Floor(r.Y / 2) * 2, Math.Max(16, Math.Floor(r.Width / 2) * 2), Math.Max(16, Math.Floor(r.Height / 2) * 2));
         var before = LayerCanvasRect();
@@ -229,7 +235,7 @@ public partial class MainWindow
             if (k is 3 or 7) { double cy = r0.Y + r0.Height / 2; y0 = cy - h / 2; y1 = cy + h / 2; }
             else { if (T) y0 = r0.Bottom - h; else y1 = r0.Top + h; }
         }
-        SetCrop(new Rect(new Point(x0, y0), new Point(x1, y1)));
+        SetCrop(RectOf(new Point(x0, y0), new Point(x1, y1)));
     }
 
     void UpdateCropAdorner()
@@ -262,7 +268,7 @@ public partial class MainWindow
     }
 
     // ---------------------------------------------------------------- top bar (aspect ratios)
-    System.Windows.Controls.Primitives.ToggleButton _cropLock;
+    ToggleButton _cropLock;
     TextBlock _cropSize;
 
     void BuildCropBar()
@@ -270,7 +276,7 @@ public partial class MainWindow
         // UX round 1: the aspect picker is only in Project > General and below the preview; here only locking the current ratio (CapCut's "keep ratio")
         var wp = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
         wp.Children.Add(new TextBlock { Text = Loc.T("crop.bar_title"), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 10, 0) });
-        _cropLock = new System.Windows.Controls.Primitives.ToggleButton
+        _cropLock = new ToggleButton
         {
             Style = (Style)FindResource("Chip"), Height = 28, FontSize = 12, Margin = new Thickness(0, 0, 4, 0),
             Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = "\uE72E", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = Loc.T("crop.keep_ratio"), Margin = new Thickness(6, 0, 0, 0) } } },

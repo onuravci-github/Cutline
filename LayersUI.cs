@@ -148,7 +148,7 @@ public partial class MainWindow
         var bg = new LinearGradientBrush(Color.FromRgb(0x3A, 0x42, 0x56), Color.FromRgb(0x1C, 0x20, 0x2B), 60);
         var b = new Border
         {
-            Height = h, Margin = new Thickness(3), CornerRadius = new CornerRadius(8), Background = bg, Cursor = Cursors.Hand,
+            Height = h, Margin = new Thickness(3), CornerRadius = new CornerRadius(8), Background = bg.AsBrush(), Cursor = Cursors.Hand,
             BorderThickness = new Thickness(1), BorderBrush = (Brush)FindResource("Line"), ClipToBounds = true,
             Child = new Grid { Children = { vb, lbl } }, ToolTip = Loc.F("layers.tile_add", name),
         };
@@ -498,7 +498,7 @@ public partial class MainWindow
         for (int i = 0; i <= 6; i++) wheel.GradientStops.Add(new GradientStop(ColorPickerPopup.FromHsv(i * 60 % 360, 0.85, 1), i / 6.0));
         var pickBtn = new Border
         {
-            Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = wheel, Margin = new Thickness(0, 0, 5, 6), Cursor = Cursors.Hand,
+            Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = wheel.AsBrush(), Margin = new Thickness(0, 0, 5, 6), Cursor = Cursors.Hand,
             ToolTip = Loc.T("layers.color_picker_tip"),
             Child = new TextBlock { Text = "+", Foreground = Brushes.White, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -2, 0, 0) },
         };
@@ -526,7 +526,7 @@ public partial class MainWindow
             {
                 var t = hex.Text.Trim(); if (!t.StartsWith("#")) t = "#" + t;
                 var c = (Color)ColorConverter.ConvertFromString(t);
-                c.A = 255;
+                c = Rgb(c.R, c.G, c.B);
                 if (c != get()) { PushUndo(ul); set(c); (changed ?? LayerVisualChanged)(); }
             }
             catch { }
@@ -1146,12 +1146,12 @@ public partial class MainWindow
         if (L.Maskable && (L.Mask ?? "none") != "none" && mods.HasFlag(ModifierKeys.Control) && mods.HasFlag(ModifierKeys.Alt))
         {
             PushUndo(Loc.T("layers.undo.mask_size"), L);
-            L.MaskScale = Math.Clamp(L.MaskScale * (delta > 0 ? 1.06 : 1 / 1.06), 0.1, 3);
+            L.MaskScale = Math.Clamp(L.MaskScale * Math.Pow(1.06, delta / 120.0), 0.1, 3);
             MaskChanged(L);
             return true;
         }
-        if (mods.HasFlag(ModifierKeys.Shift)) { PushUndo(Loc.T("layers.undo.rotated"), L); L.Rotation = Math.Clamp(L.Rotation + Math.Sign(delta) * 5, -180, 180); }
-        else { PushUndo(Loc.T("layers.undo.size"), L); L.Scale = Math.Clamp(L.Scale * (delta > 0 ? 1.08 : 1 / 1.08), 0.05, 10); }
+        if (mods.HasFlag(ModifierKeys.Shift)) { int n = WheelSteps(delta); if (n == 0) return true; PushUndo(Loc.T("layers.undo.rotated"), L); L.Rotation = Math.Clamp(L.Rotation + n * 5, -180, 180); }
+        else { PushUndo(Loc.T("layers.undo.size"), L); L.Scale = Math.Clamp(L.Scale * Math.Pow(1.08, delta / 120.0), 0.05, 10); }
         AutoKey(L);
         UpdateEditorFields(); UpdateOverlays();
         return true;
@@ -1330,7 +1330,7 @@ public partial class MainWindow
 public partial class MainWindow
 {
     // ================================================================ track strips: video layer thumbnails
-    readonly Dictionary<string, (List<System.Windows.Media.Imaging.BitmapSource> imgs, double interval)> _layThumbs = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, (List<BitmapSource> imgs, double interval)> _layThumbs = new(StringComparer.OrdinalIgnoreCase);
     readonly HashSet<string> _layThumbsLoading = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, long> _layThumbsUse = new(StringComparer.OrdinalIgnoreCase);
     long _layThumbsTick;
@@ -1351,7 +1351,7 @@ public partial class MainWindow
         }
     }
 
-    (List<System.Windows.Media.Imaging.BitmapSource>, double) LayerThumbs(OverlayLayer L)
+    (List<BitmapSource>, double) LayerThumbs(OverlayLayer L)
     {
         if (L.Kind != LayerKind.Video || string.IsNullOrEmpty(L.VideoPath)) return (null, 1);
         if (_layThumbs.TryGetValue(L.VideoPath, out var t)) { _layThumbsUse[L.VideoPath] = ++_layThumbsTick; return (t.imgs, t.interval); }
@@ -1375,7 +1375,7 @@ public partial class MainWindow
         if (!_selLayers.Contains(L)) SelectLayer(L, false);
         var sel = SelectedLayers();
         bool multi = sel.Count > 1, locked = LayerLocked(L);
-        var m = new ContextMenu { PlacementTarget = TL, Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
+        var m = new ContextMenu { PlacementTarget = TL, Placement = PlacementMode.MousePoint };
         MenuItem It(ItemsControl parent, string h, Action a, bool chk = false, string g = null, bool en = true) { var mi = new MenuItem { Header = h, IsChecked = chk, InputGestureText = g ?? "", IsEnabled = en }; mi.Click += (s, e) => a(); parent.Items.Add(mi); return mi; }
         string K(string id) => KeyMap.Pretty(KeyMap.Get(id));
         void Changed() { RebuildVisual(L); BuildEditor(); RefreshLayerBars(); UpdateOverlays(); UpdateTitle(); }

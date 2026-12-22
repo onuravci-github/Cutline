@@ -31,9 +31,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="cli\**;Tests\**;bin\**;obj\**;App\**;Dist\**;deps\**;installer\**" />
-    <None Remove="cli\**;Tests\**;bin\**;obj\**;App\**;Dist\**;deps\**" />
-    <Page Remove="cli\**;Tests\**;bin\**;obj\**;App\**;Dist\**" />
+    <Compile Remove="cli\**;Tests\**;bin\**;obj\**;App\**;Dist\**;deps\**;installer\**;Mac\**" />
+    <None Remove="cli\**;Tests\**;bin\**;obj\**;App\**;Dist\**;deps\**;Mac\**" />
+    <Page Remove="cli\**;Tests\**;bin\**;obj\**;App\**;Dist\**;Mac\**" />
   </ItemGroup>
   <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)Tests') And '$(NoTests)'!='true'">
     <Compile Include="Tests\**\*.cs" />

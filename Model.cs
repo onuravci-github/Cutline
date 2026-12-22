@@ -395,7 +395,7 @@ public class ClipRef
     public double Dur => Info?.Duration ?? 0;
     public double End => Off + Dur;
     // timeline visuals (preview)
-    public List<System.Windows.Media.Imaging.BitmapSource> Thumbs;
+    public List<BitmapSource> Thumbs;
     public double ThumbInterval = 1;
     public float[] Peaks;
 }

@@ -63,7 +63,7 @@ public partial class MainWindow
     Button IconCap(string glyph, string cap, string tip, Action a, Transform iconXf = null)
     {
         var ic = new TextBlock { Text = glyph, FontFamily = (FontFamily)FindResource("Icons"), FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center };
-        if (iconXf != null) { ic.RenderTransformOrigin = new Point(0.5, 0.5); ic.RenderTransform = iconXf; }
+        if (iconXf != null) { ic.RenderTransformOrigin = Centre; ic.RenderTransform = iconXf; }
         var b = new Button
         {
             Height = 50, Margin = new Thickness(2), Padding = new Thickness(0), ToolTip = tip,

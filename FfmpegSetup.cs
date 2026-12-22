@@ -30,6 +30,9 @@ public static class FfmpegSetup
     /// Search order: <app folder>\ffmpeg\ → shared folder → PATH
     public static string Find(string name)
     {
+#if MAC
+        return MacFF.Folders(SharedDir).Select(d => Path.Combine(d, MacFF.Exe(name))).FirstOrDefault(File.Exists);
+#else
         var exe = name + ".exe";
         var baseDir = AppContext.BaseDirectory;
         foreach (var c in new[] { Path.Combine(baseDir, "ffmpeg", exe), Path.Combine(baseDir, "ffmpeg", "bin", exe), Path.Combine(baseDir, exe), Path.Combine(SharedDir, exe) })
@@ -39,6 +42,7 @@ public static class FfmpegSetup
             try { if (dir.Trim().Length == 0) continue; var c = Path.Combine(dir.Trim().Trim('"'), exe); if (File.Exists(c)) return c; } catch { }
         }
         return null;
+#endif
     }
 
     static Task<bool> _running;
@@ -67,6 +71,12 @@ public static class FfmpegSetup
     static async Task<bool> DownloadCore(CancellationToken ct)
     {
         LastError = null;
+#if MAC
+        // it is part of the app package: nothing to download
+        FF.Refresh();
+        if (!FF.Available) LastError = "ffmpeg is missing in the app package";
+        return await Task.FromResult(FF.Available);
+#else
         var shared = SharedDir;
         if (File.Exists(Path.Combine(shared, "ffmpeg.exe")) && File.Exists(Path.Combine(shared, "ffprobe.exe"))) { FF.Refresh(); return true; }
         Mutex mx = null, mxG = null;
@@ -155,6 +165,7 @@ public static class FfmpegSetup
             mxG?.Dispose();
             Report(-1);
         }
+#endif
     }
 
     /// Newest stable gpl-shared release on GitHub (null → fixed 'latest' URL)

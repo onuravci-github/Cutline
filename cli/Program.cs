@@ -9,8 +9,13 @@ namespace CutlineCli;
 /// cutline-cli: creates, edits and exports Cutline projects without opening the UI.
 static partial class Program
 {
+#if MAC
+    /// Started by the app's own Main ("Cutline --cli …", Mac\MacProgram.cs), which has prepared drawing without a window
+    public static int Start(string[] args)
+#else
     [STAThread]
     static int Main(string[] args)
+#endif
     {
         Console.OutputEncoding = new UTF8Encoding(false);
         // generated file / folder names use the app's language (help and messages are not localized)
@@ -19,6 +24,16 @@ static partial class Program
         // WPF rendering (subtitles, layers, flames) needs STA: work runs on this thread's dispatcher.
         // So commands must NOT use .Result / GetAwaiter().GetResult() (deadlock).
         var disp = Dispatcher.CurrentDispatcher;
+#if MAC
+        SynchronizationContext.SetSynchronizationContext(new Avalonia.Threading.AvaloniaSynchronizationContext(disp, DispatcherPriority.Normal));
+        using var stop = new CancellationTokenSource();
+        disp.BeginInvoke(async () =>
+        {
+            try { code = await Run(args); }
+            finally { stop.Cancel(); }
+        });
+        disp.MainLoop(stop.Token);
+#else
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(disp));
         disp.BeginInvoke(async () =>
         {
@@ -26,8 +41,15 @@ static partial class Program
             finally { disp.InvokeShutdown(); }
         });
         Dispatcher.Run();
+#endif
         return code;
     }
+
+#if MAC
+    const string TemplatesPlace = "~/Library/Application Support/Creaps/Cutline/Templates";
+#else
+    const string TemplatesPlace = "%APPDATA%\\Creaps\\Cutline\\Templates";
+#endif
 
     static async Task<int> Run(string[] raw)
     {
@@ -96,7 +118,7 @@ static partial class Program
         new("redo", "Project", "redo <project>", "Redoes what was undone", RedoCmd),
         new("aspect", "Project", "aspect <project> [9:16|16:9|1:1|4:5|original|ratio] [--fill crop|black|blur]", "Output aspect ratio (Cutline's ratio menu). --fill crop crops from the center; black / blur fit the whole picture on a canvas of this ratio with black or blurred edges. Without --fill the project's edge setting is used (default blur). Only --fill: edges of clips with a different ratio. Layers stay in place on the content. Without a ratio it prints the current one", AspectCmd,
             new[] { "cutline-cli aspect p.cutline 9:16 --fill blur", "cutline-cli aspect p.cutline 1:1 --fill crop", "cutline-cli aspect p.cutline original", "cutline-cli aspect p.cutline --fill black" }, new[] { "ratio" }),
-        new("templates", "Project", "templates", "Lists saved templates (%APPDATA%\\Creaps\\Cutline\\Templates)", TemplatesCmd),
+        new("templates", "Project", "templates", "Lists saved templates (" + TemplatesPlace + ")", TemplatesCmd),
         new("save-template", "Project", "save-template <project> <name|file.cutline-template>", "Saves the project's edit (cuts, speed, transitions, text, subtitles, music, effects) as a template", SaveTemplate),
         new("from-template", "Project", "from-template <template> <new_project> <video>...", "Builds a new project by filling the template with new videos; cuts are scaled to the new durations. Template: name or file path", FromTemplate),
 

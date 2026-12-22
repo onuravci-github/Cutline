@@ -1,0 +1,24 @@
+# Mac'te farklı olan ve yalnız Mac sürümünde bulunan metinler. ..\Localization\Strings.tr.txt dosyasından sonra okunur.
+# "Ctrl" ve "Alt" Loc.cs içinde ⌘ ve ⌥ olur; kısayollar için burada satır gerekmez.
+settings.general.lang_auto=macOS ile aynı
+main.busy.stall=Oynatıcı bu videoda takıldı.\nÖnizleme kopyası hazırlanıyor (dışa aktarma yine asıl dosyayı kullanır)…
+main.ex.gpu=Mac'in medya motoru (hızlı)
+settings.export.enc_gpu=Medya motoru (hızlı)
+main.gpu_info=Dışa aktarma, olduğunda Mac'in medya motorunu kullanır
+mac.menu.settings=Ayarlar…
+mac.menu.file=Dosya
+mac.menu.edit=Düzen
+mac.menu.view=Görüntü
+mac.update.move=Güncelleme alabilmek için önce Cutline'ı Uygulamalar klasörüne taşı.
+mac.update.downloading=Cutline {0} indiriliyor…
+mac.update.ready=Cutline {0} hazır
+mac.update.ready_text=Cutline kapanır, yeni sürümü yerine koyar ve yeniden açılır. Birkaç saniye sürer.
+mac.update.at_quit=Yeni sürüm, Cutline'dan çıktığında yerine konacak.
+mac.update.failed=Güncelleme olmadı
+mac.update.failed_text=Cutline {0} yerine konamadı; şu an eski sürüm açık. Yeni sürümü kendin indirip Uygulamalar klasörüne sürükleyebilirsin.
+mac.update.open_page=İndirme sayfasını aç
+mac.no_stabilize=Bu projede titreme giderme açık; Mac sürümünde bu özellik yok, görüntü olduğu gibi kalır
+settings.general.project_dir_empty=Belgeler/{0}
+main.ex.enc_gpu=medya motoru
+export.gpu=medya motoru
+main.ex.gpu_fallback=Medya motoru açılamadı, işlemciyle deneniyor…

@@ -680,7 +680,7 @@ public partial class MainWindow
         var g = new LinearGradientBrush { StartPoint = new Point(0, 0.5), EndPoint = new Point(1, 0.5) };
         for (int i = 0; i < stops.Length; i++) g.GradientStops.Add(new GradientStop(stops[i], i / (double)(stops.Length - 1)));
         g.Freeze();
-        return new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = g, Margin = new Thickness(2, -6, 2, 12), Opacity = 0.85, IsHitTestVisible = false };
+        return new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = g.AsBrush(), Margin = new Thickness(2, -6, 2, 12), Opacity = 0.85, IsHitTestVisible = false };
     }
 
     static double? GetC(Seg s, int w) => w switch { 0 => s.Bright, 1 => s.Contrast, 2 => s.Sat, _ => s.Gamma };

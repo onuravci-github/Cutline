@@ -35,6 +35,9 @@ static partial class Program
         var s = AppSettings.Cur;
         bool cpu = a.Flag("--cpu");
         var eo = new ExportOpts { Gpu = s.ExGpu && !cpu, Codec = s.ExCodec, Cq = s.ExCq, Height = s.ExHeight, Fps = s.ExFps, AudioKbps = s.ExAudioKbps };
+#if MAC
+        if (eo.Gpu && !MacFF.Gpu(eo.Codec)) eo.Gpu = false;
+#endif
         if (a.Int("--height", 144, 4320) is { } h) eo.Height = h;
         if (a.Num("--fps", 1, 240) is { } f) eo.Fps = f;
         if (a.Int("--cq", 0, 51) is { } q) eo.Cq = q;

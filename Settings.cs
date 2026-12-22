@@ -216,8 +216,14 @@ public static class KeyMap
         new("export", "settings.key.export", "Ctrl+E"),
         new("snapshot", "settings.key.snapshot", "Ctrl+Shift+P"),
         new("outprev", "settings.key.outprev", "Ctrl+Shift+E"),
+#if MAC
+        // ⌘H and ⌘M belong to macOS (hide, minimise)
+        new("panel", "settings.key.panel", "Ctrl+Alt+I"),
+        new("media", "settings.key.media", "Ctrl+Alt+L"),
+#else
         new("panel", "settings.key.panel", "Ctrl+H"),
         new("media", "settings.key.media", "Ctrl+M"),
+#endif
         new("import", "settings.key.import", "Ctrl+I"),
         new("settings", "settings.key.settings", "Ctrl+OemComma"),
     };
@@ -262,11 +268,21 @@ public static class KeyMap
     public static string Pretty(string g)
     {
         if (string.IsNullOrEmpty(g)) return "—";
-        return string.Join(" + ", g.Split('+').Select(p => p switch
+#if MAC
+        string plus = "";
+#else
+        string plus = " + ";
+#endif
+        return string.Join(plus, g.Split('+').Select(p => p switch
         {
+#if MAC
+            "Ctrl" => "⌘", "Shift" => "⇧", "Alt" => "⌥", "Delete" or "Back" => "⌫", "Return" or "Enter" => "↩", "Escape" => "esc",
+#else
+            "Escape" => "Esc", "Delete" => "Delete", "Back" => "Backspace", "Return" => "Enter",
+#endif
             "OemPlus" or "Add" => "+", "OemMinus" or "Subtract" => "−", "OemComma" => ",", "OemPeriod" => ".",
-            "Left" => "←", "Right" => "→", "Up" => "↑", "Down" => "↓", "Space" => Loc.T("settings.key.space_name"), "Escape" => "Esc", "Delete" => "Delete", "Back" => "Backspace",
-            "Return" => "Enter", "Next" => "PgDn", "Prior" => "PgUp",
+            "Left" => "←", "Right" => "→", "Up" => "↑", "Down" => "↓", "Space" => Loc.T("settings.key.space_name"),
+            "Next" => "PgDn", "Prior" => "PgUp",
             _ when p.Length == 2 && p[0] == 'D' && char.IsDigit(p[1]) => p[1..],
             _ when p.StartsWith("NumPad") => "Num " + p[6..],
             _ => p,

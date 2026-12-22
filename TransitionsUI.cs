@@ -11,7 +11,7 @@ namespace VideoEditor;
 public partial class MainWindow
 {
     TransitionVisual _transVis;
-    sealed class TransCache { public string Key; public Transitions.Plan Plan; public List<BitmapSource> Frames; }
+    sealed class TransCache { public string Key; public VideoEditor.Transitions.Plan Plan; public List<BitmapSource> Frames; }
     readonly Dictionary<ClipRef, TransCache> _transCache = new();
     readonly DispatcherTimer _transTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
     CancellationTokenSource _transCts;
@@ -33,12 +33,12 @@ public partial class MainWindow
 
     /// Cache key: everything that changes the rendered frames (cuts, speed, reverse, clips, LUT, effect). Color, rotation and crop
     /// don't change the frames (they are applied in VideoHost together with the video).
-    string TransKey(Transitions.Plan pl) => pl.Clip < 1 || pl.Clip >= _clips.Count ? "" :   // invalid if the clip list changed meanwhile (after an await)
+    string TransKey(VideoEditor.Transitions.Plan pl) => pl.Clip < 1 || pl.Clip >= _clips.Count ? "" :   // invalid if the clip list changed meanwhile (after an await)
         $"{pl.Kind}|{pl.Na}|{pl.Cut:0.###}|{_clips[pl.Clip - 1].Path}|{_clips[pl.Clip].Path}|{_g.Speed}|{_lut}|{_fxKey}{_fxK:0.##}|{_clipFill}|{string.Join(",", _segs.Select(x => $"{x.Start:0.##}-{x.End:0.##}{x.Speed}{(x.Reverse ? "r" : "")}{ViewKey(x.View)}"))}";
 
     static string ViewKey(SegView v) => v == null ? "" : $"v{v.Fill}{v.Zoom:0.###}{v.X:0.###}{v.Y:0.###}{v.Rot}{(v.FlipH ? "h" : "")}{(v.FlipV ? "v" : "")}a{v.Angle:0.##}c{v.CropL:0.###},{v.CropT:0.###},{v.CropR:0.###},{v.CropB:0.###}";
 
-    List<Transitions.Plan> TransPlans() => MultiClip ? Transitions.Plans(_clips, _segs, _g, TransFps) : new();
+    List<VideoEditor.Transitions.Plan> TransPlans() => MultiClip ? VideoEditor.Transitions.Plans(_clips, _segs, _g, TransFps) : new();
 
     /// Every frame: if the playhead is inside a transition, show its prepared frame
     void UpdateTransitionPreview(double t)
@@ -79,7 +79,7 @@ public partial class MainWindow
         _transCts = new CancellationTokenSource();
         try
         {
-            foreach (var k in _transCache.Keys.Where(c => !_clips.Contains(c) || Transitions.IsNone(c.TransKind)).ToList()) _transCache.Remove(k);
+            foreach (var k in _transCache.Keys.Where(c => !_clips.Contains(c) || VideoEditor.Transitions.IsNone(c.TransKind)).ToList()) _transCache.Remove(k);
             // preview size: the main video's unrotated full frame, long side at most 640 (fills VideoHost)
             double vw = _info.Width > 0 ? _info.Width : OW, vh = _info.Height > 0 ? _info.Height : OH;
             double s = Math.Min(1, 640 / Math.Max(vw, vh));
@@ -92,7 +92,7 @@ public partial class MainWindow
                 var es = CurrentEdit(); es.Clips = _clips.ToList();
                 try
                 {
-                    var frames = await Transitions.PreviewFrames(_src, _info, es, pl, pw, ph, _transCts.Token, FFPlayer.MatrixOf(_info));
+                    var frames = await VideoEditor.Transitions.PreviewFrames(_src, _info, es, pl, pw, ph, _transCts.Token, FFPlayer.MatrixOf(_info));
                     _transCache[c] = new TransCache { Key = key, Plan = pl, Frames = frames };
                 }
                 catch (OperationCanceledException) { return; }
@@ -112,7 +112,7 @@ public partial class MainWindow
         UpdateTitle();
         ScheduleTransPreview();
         // seek to just before the transition so it's seen right away (leave alone while playing)
-        if (!_playing && !Transitions.IsNone(c.TransKind))
+        if (!_playing && !VideoEditor.Transitions.IsNone(c.TransKind))
             Seek(Math.Max(0, OutToSrc(Math.Max(0, SrcToOut(c.Off) - c.TransDur / 2 - 0.4))));
     }
 }

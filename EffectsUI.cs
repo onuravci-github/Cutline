@@ -14,7 +14,7 @@ public partial class MainWindow
     double _fxK = 1;
     readonly Dictionary<string, (Border tile, Image img)> _fxTiles = new();
     CancellationTokenSource _fxThumbCts;
-    readonly System.Windows.Threading.DispatcherTimer _fxDebounce = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    readonly DispatcherTimer _fxDebounce = new() { Interval = TimeSpan.FromMilliseconds(250) };
     ParamRow _pFxK;
     TextBlock _fxNote;
 
@@ -138,8 +138,7 @@ public partial class MainWindow
             {
                 var png = await FF.EffectThumb(src, t, d.Key, tw, th, ct);
                 if (png == null || ct.IsCancellationRequested) return;
-                var bi = new BitmapImage();
-                bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.StreamSource = new MemoryStream(png); bi.EndInit(); bi.Freeze();
+                var bi = Picture(png);
                 if (_fxTiles.TryGetValue(d.Key, out var v)) v.img.Source = bi;
                 if (d.Key == "none") foreach (var o in _fxOrig) o.Source = bi;
             }

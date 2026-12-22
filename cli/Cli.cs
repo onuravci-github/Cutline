@@ -390,8 +390,12 @@ static class Check
     /// Whether the font exists on this computer (also recognizes weight names like "Segoe UI Black")
     public static bool FontOk(string name)
     {
+#if MAC
+        return MacFonts.Has(name);
+#else
         if (Fonts.SystemFontFamilies.Any(f => f.Source.Equals(name, StringComparison.OrdinalIgnoreCase))) return true;
         try { return new Typeface(name).TryGetGlyphTypeface(out _); } catch { return false; }
+#endif
     }
 
     public static List<(bool error, string msg)> Run(ProjectFile p, bool deep)

@@ -40,10 +40,10 @@ public partial class MainWindow
     void ApplyPreviewTools()
     {
         Player.SetAudioFilter(_denoise ? FF.DenoiseFilter : null);
-        double z = _stabilize ? FF.StabZoom : 1;
+        double z = _stabilize && FF.CanStabilize ? FF.StabZoom : 1;
         if (VideoHost.RenderTransform is not ScaleTransform st || Math.Abs(st.ScaleX - z) > 1e-6)
         {
-            VideoHost.RenderTransformOrigin = new Point(0.5, 0.5);
+            VideoHost.RenderTransformOrigin = Centre;
             VideoHost.RenderTransform = Math.Abs(z - 1) < 1e-6 ? Transform.Identity : new ScaleTransform(z, z);
         }
         UpdateExportOnlyBadge();
@@ -85,7 +85,7 @@ public partial class MainWindow
 
         // ---- picture
         _toolsHost.Children.Add(Lbl(Loc.T("tools.picture")));
-        _toolsHost.Children.Add(Ck(Loc.T("tools.stabilize"), Loc.T("tools.stabilize_noun"), Loc.T("tools.stabilize_tip"), _stabilize, v => _stabilize = v));
+        if (FF.CanStabilize) _toolsHost.Children.Add(Ck(Loc.T("tools.stabilize"), Loc.T("tools.stabilize_noun"), Loc.T("tools.stabilize_tip"), _stabilize, v => _stabilize = v));
         var lg = new Grid { Margin = new Thickness(0, 0, 0, 4) };
         lg.ColumnDefinitions.Add(new ColumnDefinition());
         lg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

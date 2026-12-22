@@ -31,6 +31,7 @@ public static class Headless
     {
         var p = JsonSerializer.Deserialize<ProjectFile>(File.ReadAllText(path), ProjectFile.Json) ?? throw new Exception("Could not read the project.");
         p.Layers ??= new(); p.Tracks ??= new();
+        ProjectPaths.Relocate(p, path);
         Tracks.Tidy(p.Layers, p.Tracks);
         return p;
     }
@@ -161,7 +162,8 @@ public static class Headless
                 else es.Overlays = Layers(o, tot, System.IO.Path.Combine(work, "ov"), probes, null, true);   // MP3: audio of videos on upper tracks
                 es.LayerCount = es.Overlays.Count;
             }
-            if (video && es.Stabilize)
+            if (es.Stabilize && !FF.CanStabilize) log?.Invoke("stabilization skipped: this ffmpeg has no vidstab filter");
+            else if (video && es.Stabilize)
             {
                 log?.Invoke("analyzing for stabilization");
                 es.StabTrf = await ExportPrep.Stabilize(o.Clips[0].Path, o.Info, es, System.IO.Path.Combine(work, "stab"), ct);
